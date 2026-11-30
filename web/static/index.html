@@ -320,6 +320,56 @@
     .legend-row { display: flex; gap: 14px; flex-wrap: wrap; font-size: 11px; color: var(--muted); margin-top: 10px; }
     .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
 
+    /* 2.5D 伪3D语义空间切换与画布 */
+    .view-switch {
+      display: inline-flex;
+      background: #f1f5f9;
+      border-radius: 999px;
+      padding: 3px;
+      gap: 2px;
+    }
+    .vs-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .vs-btn.active {
+      background: #fff;
+      color: var(--blue);
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+    }
+    .space-stage {
+      position: relative;
+      width: 100%;
+      height: 310px;
+      border-radius: 12px;
+      background: radial-gradient(circle at 50% 18%, #ffffff 0%, #f1f6ff 68%, #e6effd 100%);
+      border: 1px solid var(--blue-border);
+      overflow: hidden;
+    }
+    #spaceCanvas { width: 100%; height: 100%; display: block; cursor: pointer; }
+    .space-ctrl {
+      position: absolute;
+      right: 12px;
+      bottom: 10px;
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(6px);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 11px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .space-ctrl input { width: 70px; margin: 0; }
+
     /* 评论区红绿预警 */
     .alert-list { max-height: 350px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
     .alert-card {
@@ -513,14 +563,24 @@
     <section class="mid-grid">
       <div class="panel">
         <div class="panel-head">
-          <h3>「谁在说什么」身份泳道 × 立场光谱</h3>
-          <span class="hint">点击任意气泡直达回答 · 悬停查看画像</span>
+          <h3>「谁在说什么」语义空间 & 身份光谱</h3>
+          <div class="view-switch">
+            <button class="vs-btn active" id="btnView3d" onclick="switchSpectrumView('3d')">🌌 2.5D 语义空间</button>
+            <button class="vs-btn" id="btnView2d" onclick="switchSpectrumView('2d')">📊 泳道光谱表</button>
+          </div>
         </div>
-        <div class="spectrum-wrap" id="spectrumWrap"></div>
+        <div class="space-stage" id="spaceStage">
+          <canvas id="spaceCanvas"></canvas>
+          <div class="space-ctrl">
+            <span>视角微调</span>
+            <input id="yawSlider" type="range" min="-28" max="28" value="12" oninput="spaceYaw=Number(this.value); drawSemanticSpace();" />
+          </div>
+        </div>
+        <div class="spectrum-wrap" id="spectrumWrap" style="display:none;"></div>
         <div class="legend-row">
-          <span><span class="dot" style="background:var(--green);"></span>绿环 = 评论区同经历印证</span>
-          <span><span class="dot" style="background:var(--red);"></span>红环 = 评论区打脸/降权预警</span>
-          <span><span class="dot" style="background:var(--blue);"></span>蓝环 = 常规可信 · 气泡越大干货越高</span>
+          <span><span class="dot" style="background:var(--green);"></span>绿光晕 = 评论区同经历印证</span>
+          <span><span class="dot" style="background:var(--red);"></span>红光晕 = 评论区打脸/预警</span>
+          <span><span class="dot" style="background:var(--blue);"></span>悬浮越高 = 干货越硬核 · 点击节点直达卡片</span>
         </div>
       </div>
 
@@ -563,7 +623,30 @@
     let currentDomain = "消费决策";
     let pureMode = false;
     let timer = null;
+    let spectrumView = "3d";
+    let lastBubbles = [];
+    let projectedNodes = [];
+    let hoveredNodeId = null;
+    let spaceYaw = 12;
     const STANCE_ORDER = ["明确支持/推荐", "有条件支持", "中立权衡/视情况", "客观陈述/经历分享", "有条件反对/慎选", "明确反对/劝退", "质疑问题前提/转移焦点"];
+    const STANCE_X = {
+      "明确反对/劝退": -0.85,
+      "有条件反对/慎选": -0.52,
+      "质疑问题前提/转移焦点": -0.22,
+      "客观陈述/经历分享": 0.0,
+      "中立权衡/视情况": 0.18,
+      "有条件支持": 0.55,
+      "明确支持/推荐": 0.85,
+    };
+
+    function switchSpectrumView(mode) {
+      spectrumView = mode;
+      document.getElementById("btnView3d").classList.toggle("active", mode === "3d");
+      document.getElementById("btnView2d").classList.toggle("active", mode === "2d");
+      document.getElementById("spaceStage").style.display = mode === "3d" ? "block" : "none";
+      document.getElementById("spectrumWrap").style.display = mode === "2d" ? "block" : "none";
+      if (mode === "3d") drawSemanticSpace();
+    }
 
     function esc(s) {
       return String(s || "").replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
@@ -654,7 +737,9 @@
         banner.style.display = "none";
       }
 
-      renderSpectrum(data.bubbles || []);
+      lastBubbles = data.bubbles || [];
+      renderSpectrum(lastBubbles);
+      drawSemanticSpace();
       renderAlerts(data.comment_alerts || []);
       renderClaims(data.merged_claims || []);
       renderCards(data.items || []);
@@ -703,6 +788,139 @@
       tip.style.top = Math.min(e.clientY + 14, window.innerHeight - 160) + "px";
     }
     function hideTip() { document.getElementById("tooltip").style.display = "none"; }
+
+    // === 2.5D 伪3D 语义空间引擎（固定舒适倾角 + 垂直干货光柱 + 磁吸悬停 + 2D零误差点击）===
+    function hashJitter(str, seed) {
+      let h = seed;
+      for (let i = 0; i < str.length; i++) h = ((h << 5) - h + str.charCodeAt(i)) | 0;
+      return ((Math.abs(h) % 1000) / 1000 - 0.5) * 0.22;
+    }
+
+    function project25D(nx, ny, nz, w, h, yawDeg) {
+      // nx: [-1, 1] 立场; ny: [-1, 1] 情绪景深; nz: [0, 1] 干货悬浮高度
+      const rad = (yawDeg * Math.PI) / 180;
+      const rx = nx * Math.cos(rad) - ny * Math.sin(rad) * 0.55;
+      const ry = nx * Math.sin(rad) * 0.35 + ny * Math.cos(rad);
+      const depthScale = 1 / (1 + (ry + 1.1) * 0.28);
+      const cx = w * 0.5 + rx * w * 0.37 * depthScale;
+      const groundY = h * 0.72 + ry * h * 0.16 * depthScale;
+      const liftY = nz * h * 0.42 * depthScale;
+      return { x: cx, y: groundY - liftY, groundY, scale: depthScale, depth: ry };
+    }
+
+    function drawSemanticSpace() {
+      const stage = document.getElementById("spaceStage");
+      const canvas = document.getElementById("spaceCanvas");
+      if (!stage || !canvas || stage.style.display === "none") return;
+      const rect = stage.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const w = Math.max(300, rect.width);
+      const h = Math.max(260, rect.height);
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      const ctx = canvas.getContext("2d");
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, w, h);
+
+      // 1. 绘制 2.5D 透视地板网格
+      ctx.strokeStyle = "rgba(0, 102, 255, 0.11)";
+      ctx.lineWidth = 1;
+      for (let gx = -1; gx <= 1.001; gx += 0.5) {
+        const p1 = project25D(gx, -1, 0, w, h, spaceYaw);
+        const p2 = project25D(gx, 1, 0, w, h, spaceYaw);
+        ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+      }
+      for (let gy = -1; gy <= 1.001; gy += 0.5) {
+        const p1 = project25D(-1, gy, 0, w, h, spaceYaw);
+        const p2 = project25D(1, gy, 0, w, h, spaceYaw);
+        ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+      }
+
+      // 2. 坐标轴语义标签
+      ctx.fillStyle = "#64748b";
+      ctx.font = "600 11px -apple-system, PingFang SC, sans-serif";
+      const leftAx = project25D(-1.02, 0.95, 0, w, h, spaceYaw);
+      const midAx = project25D(0, 1.08, 0, w, h, spaceYaw);
+      const rightAx = project25D(1.02, 0.95, 0, w, h, spaceYaw);
+      ctx.textAlign = "left"; ctx.fillText("← 反对 / 劝退", Math.max(12, leftAx.x - 10), Math.min(h - 12, leftAx.y + 14));
+      ctx.textAlign = "center"; ctx.fillText("中立 / 客观经历", midAx.x, Math.min(h - 12, midAx.y + 14));
+      ctx.textAlign = "right"; ctx.fillText("支持 / 推荐 →", Math.min(w - 12, rightAx.x + 10), Math.min(h - 12, rightAx.y + 14));
+      ctx.textAlign = "left"; ctx.fillStyle = "#0066ff";
+      ctx.fillText("↑ 悬浮高度 = 信息干货度 (1–5)", 14, 22);
+
+      // 3. 投影所有回答节点并按远→近排序（画家算法）
+      projectedNodes = lastBubbles.map(b => {
+        const baseX = (STANCE_X[b.stance] ?? 0) + hashJitter(b.sample_id, 7);
+        const baseY = ((b.emotion - 3) / 2.2) + hashJitter(b.sample_id, 31);
+        const baseZ = Math.max(0.08, (b.density - 0.8) / 4.2);
+        const p = project25D(Math.max(-0.98, Math.min(0.98, baseX)), Math.max(-0.95, Math.min(0.95, baseY)), baseZ, w, h, spaceYaw);
+        const r = (7 + b.density * 2.1) * p.scale;
+        return { b, ...p, r };
+      }).sort((a, b) => a.depth - b.depth);
+
+      for (const n of projectedNodes) {
+        const isHover = hoveredNodeId === n.b.sample_id;
+        const isGood = n.b.credibility === "增强可信";
+        const isWarn = n.b.credibility === "提示核查/降权";
+        const isMarketing = n.b.role.includes("营销");
+        const mainColor = isWarn ? "#dc2626" : isGood ? "#059669" : isMarketing ? "#94a3b8" : "#0066ff";
+
+        // 地面投影椭圆
+        ctx.fillStyle = "rgba(15, 23, 42, 0.10)";
+        ctx.beginPath();
+        ctx.ellipse(n.x, n.groundY, n.r * 0.85, n.r * 0.34, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 垂直干货光柱
+        ctx.strokeStyle = isHover ? mainColor : "rgba(0, 102, 255, 0.22)";
+        ctx.lineWidth = isHover ? 2 : 1;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.moveTo(n.x, n.groundY); ctx.lineTo(n.x, n.y); ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 悬浮球体（带微高光立体感）
+        const rr = isHover ? n.r * 1.28 : n.r;
+        const grad = ctx.createRadialGradient(n.x - rr * 0.3, n.y - rr * 0.3, rr * 0.1, n.x, n.y, rr);
+        grad.addColorStop(0, "#ffffff");
+        grad.addColorStop(0.35, isWarn ? "#fca5a5" : isGood ? "#6ee7b7" : isMarketing ? "#cbd5e1" : "#93c5fd");
+        grad.addColorStop(1, mainColor);
+
+        ctx.fillStyle = grad;
+        ctx.beginPath(); ctx.arc(n.x, n.y, rr, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = isHover ? "#0f172a" : "#ffffff";
+        ctx.lineWidth = isHover ? 2 : 1.5;
+        ctx.stroke();
+
+        // 球内首字
+        ctx.fillStyle = "#ffffff";
+        ctx.font = `700 ${Math.max(9, Math.round(rr * 0.78))}px -apple-system, PingFang SC, sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText((n.b.author || "知")[0], n.x, n.y + 0.5);
+      }
+    }
+
+    (function bindSpaceCanvas() {
+      const canvas = document.getElementById("spaceCanvas");
+      canvas.addEventListener("mousemove", e => {
+        const rect = canvas.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const my = e.clientY - rect.top;
+        let hit = null;
+        for (let i = projectedNodes.length - 1; i >= 0; i--) {
+          const n = projectedNodes[i];
+          if (Math.hypot(mx - n.x, my - n.y) <= n.r + 6) { hit = n; break; }
+        }
+        const nextId = hit ? hit.b.sample_id : null;
+        if (nextId !== hoveredNodeId) { hoveredNodeId = nextId; drawSemanticSpace(); }
+        if (hit) showTip(e, hit.b); else hideTip();
+      });
+      canvas.addEventListener("mouseleave", () => { hoveredNodeId = null; hideTip(); drawSemanticSpace(); });
+      canvas.addEventListener("click", () => {
+        if (hoveredNodeId) jumpToCard(hoveredNodeId);
+      });
+      window.addEventListener("resize", () => { if (spectrumView === "3d") drawSemanticSpace(); });
+    })();
 
     function jumpToCard(sid) {
       const el = document.getElementById("card-" + sid);
