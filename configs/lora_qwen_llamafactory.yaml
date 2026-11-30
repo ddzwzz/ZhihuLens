@@ -1,0 +1,40 @@
+# LLaMA-Factory LoRA 微调参考配置（适配学生云算力单卡 24GB 显存）
+# 推荐先用 Qwen2.5-3B-Instruct 或 Qwen2.5-7B-Instruct / Qwen3-4B 跑通，
+# 再把 distill.py 扩增后的 500-1500 条 ChatML 数据合并进 train_dataset。
+
+### model
+model_name_or_path: Qwen/Qwen2.5-7B-Instruct
+trust_remote_code: true
+
+### method
+stage: sft
+do_train: true
+finetuning_type: lora
+lora_rank: 16
+lora_alpha: 32
+lora_dropout: 0.05
+lora_target: all
+
+### dataset
+# 将 data/gold_sft_chatml.jsonl（及后续蒸馏扩增数据）在 dataset_info.json 中注册为 zhihu_tag_sft
+dataset: zhihu_tag_sft
+template: qwen
+cutoff_len: 4096
+overwrite_cache: true
+preprocessing_num_workers: 4
+
+### output
+output_dir: saves/qwen2.5-7b-zhihu-tag-lora
+logging_steps: 5
+save_steps: 50
+plot_loss: true
+overwrite_output_dir: true
+
+### train
+per_device_train_batch_size: 2
+gradient_accumulation_steps: 8
+learning_rate: 1.5e-4
+num_train_epochs: 3.0
+lr_scheduler_type: cosine
+warmup_ratio: 0.1
+bf16: true
