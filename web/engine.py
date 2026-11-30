@@ -184,11 +184,27 @@ def analyze_data(
 
     # 从当前领域样本中动态聚合高频「人群胶囊」
     chip_counter = Counter()
+    facet_map: dict[str, Counter] = defaultdict(Counter)
     for r in base_scope:
         for t in r["tags"]["persona_query_index"].get("searchable_tags", [])[:6]:
             if 2 <= len(t) <= 8:
                 chip_counter[t] += 1
+        for f in r["tags"]["author_profile"].get("topic_facets", []):
+            axis = (f.get("axis") or "").strip()
+            val = (f.get("value") or "").strip()
+            if axis and val:
+                facet_map[axis][val] += 1
     persona_chips = [{"tag": tag, "count": cnt} for tag, cnt in chip_counter.most_common(12)]
+    # 聚合最丰富的 6 组「话题自适应动态分面轴」
+    dynamic_facets = []
+    for axis, val_counter in sorted(
+        facet_map.items(), key=lambda kv: (sum(kv[1].values()), len(kv[1])), reverse=True
+    )[:6]:
+        dynamic_facets.append({
+            "axis": axis,
+            "total": sum(val_counter.values()),
+            "values": [{"value": v, "count": c} for v, c in val_counter.most_common(8)],
+        })
 
     stance_dist = Counter()
     role_dist = Counter()
@@ -317,6 +333,7 @@ def analyze_data(
             "saved_minutes": saved_minutes,
         },
         "persona_chips": persona_chips,
+        "dynamic_facets": dynamic_facets,
         "stance_distribution": dict(stance_dist),
         "role_distribution": dict(role_dist),
         "comment_distribution": dict(comment_dist),

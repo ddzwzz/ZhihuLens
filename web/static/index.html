@@ -246,6 +246,63 @@
     }
     .f-checks label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 
+    /* 动态多维分面 Tag 面板 */
+    .facets-card {
+      background: var(--surface);
+      border: 1px solid var(--blue-border);
+      border-radius: var(--radius);
+      padding: 13px 16px;
+      margin-bottom: 16px;
+      box-shadow: var(--shadow);
+    }
+    .facets-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .facets-head .sub { font-size: 11px; font-weight: 500; color: var(--muted); }
+    .facet-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 5px 0;
+      border-top: 1px dashed #edf2f7;
+    }
+    .facet-row:first-of-type { border-top: none; }
+    .facet-axis {
+      min-width: 96px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink-2);
+      padding-top: 4px;
+    }
+    .facet-vals { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; }
+    .f-tag {
+      background: #f8fafd;
+      border: 1px solid var(--line);
+      color: var(--ink-2);
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: 0.14s;
+    }
+    .f-tag:hover { border-color: var(--blue); color: var(--blue); background: var(--blue-soft); }
+    .f-tag.selected { background: var(--blue); color: #fff; border-color: var(--blue); font-weight: 600; }
+    .dyn-tags-line { display: flex; flex-wrap: wrap; gap: 5px; }
+    .dyn-tag {
+      font-size: 11px;
+      background: #f8fafd;
+      border: 1px solid #dbe4f0;
+      color: #334155;
+      border-radius: 6px;
+      padding: 2px 7px;
+    }
+
     /* 中部双栏：气泡光谱泳道图 + 评论区红绿测谎仪 */
     .mid-grid {
       display: grid;
@@ -531,8 +588,16 @@
       <a onclick="document.getElementById('noiseDrawer').open=true; document.getElementById('noiseDrawer').scrollIntoView({behavior:'smooth'});">查看被拦截的软文/水贴 →</a>
     </div>
 
-    <!-- 8大领域切换 + 精细过滤 -->
+    <!-- 8大领域切换 + 弹性动态分面 Tag + 精细过滤 -->
     <div class="domain-bar" id="domainTabs"></div>
+
+    <section class="facets-card" id="facetsCard" style="display:none;">
+      <div class="facets-head">
+        <span>🧩 弹性动态 Tag 分面 <span class="sub">（随当前话题自动生长，支持多选组合透视人群）</span></span>
+        <button class="chip" id="clearFacetsBtn" style="display:none;" onclick="clearDynamicTags()">清空已选 Tag</button>
+      </div>
+      <div id="facetsBody"></div>
+    </section>
 
     <section class="filter-bar">
       <div class="f-item">
@@ -623,6 +688,7 @@
     let currentDomain = "消费决策";
     let pureMode = false;
     let timer = null;
+    let selectedDynamicTags = [];
     let spectrumView = "3d";
     let lastBubbles = [];
     let projectedNodes = [];
@@ -691,8 +757,47 @@
       currentDomain = name;
       document.querySelectorAll(".d-tab").forEach(t => t.classList.remove("active"));
       btn.classList.add("active");
+      selectedDynamicTags = [];
       document.getElementById("personaInput").value = "";
       analyze();
+    }
+
+    function toggleDynamicTag(val) {
+      const idx = selectedDynamicTags.indexOf(val);
+      if (idx >= 0) selectedDynamicTags.splice(idx, 1);
+      else selectedDynamicTags.push(val);
+      document.getElementById("personaInput").value = selectedDynamicTags.join(" ");
+      analyze();
+      if (selectedDynamicTags.length) {
+        document.getElementById("askInput").value = `具备「${selectedDynamicTags.join(" + ")}」特征的人怎么看？`;
+        askPersona(currentDomain, selectedDynamicTags.join(" "));
+      }
+    }
+
+    function clearDynamicTags() {
+      selectedDynamicTags = [];
+      document.getElementById("personaInput").value = "";
+      analyze();
+    }
+
+    function renderDynamicFacets(facets) {
+      const card = document.getElementById("facetsCard");
+      const body = document.getElementById("facetsBody");
+      const clearBtn = document.getElementById("clearFacetsBtn");
+      clearBtn.style.display = selectedDynamicTags.length ? "inline-block" : "none";
+      if (!facets || !facets.length) { card.style.display = "none"; return; }
+      card.style.display = "block";
+      body.innerHTML = facets.map(f => `
+        <div class="facet-row">
+          <div class="facet-axis">${esc(f.axis)}</div>
+          <div class="facet-vals">
+            ${f.values.map(v => {
+              const sel = selectedDynamicTags.includes(v.value) ? "selected" : "";
+              return `<button class="f-tag ${sel}" onclick="toggleDynamicTag('${esc(v.value)}')">${esc(v.value)} <span style="opacity:0.65;">${v.count}</span></button>`;
+            }).join("")}
+          </div>
+        </div>
+      `).join("");
     }
 
     function clickPersonaChip(tag) {
@@ -738,6 +843,7 @@
       }
 
       lastBubbles = data.bubbles || [];
+      renderDynamicFacets(data.dynamic_facets || []);
       renderSpectrum(lastBubbles);
       drawSemanticSpace();
       renderAlerts(data.comment_alerts || []);
@@ -988,6 +1094,9 @@
         const deltaHtml = cc.comment_delta && cc.comment_delta.length
           ? `<div class="delta-note ${cc.credibility_adjustment === '增强可信' ? 'good' : ''}"><b>评论区 [${esc(cc.comment_signal)}]：</b>${esc(cc.comment_delta.join("；"))}</div>`
           : "";
+        const dynFacetsHtml = (ap.topic_facets && ap.topic_facets.length)
+          ? `<div class="dyn-tags-line">${ap.topic_facets.slice(0, 4).map(f => `<span class="dyn-tag"><b>${esc(f.axis)}</b>: ${esc(f.value)}</span>`).join("")}</div>`
+          : "";
         return `
           <article class="ans-card" id="card-${esc(it.sample_id)}">
             <a class="ans-title" href="${esc(it.url)}" target="_blank">${esc(it.title)}</a>
@@ -998,6 +1107,7 @@
               <span class="badge ${biasCls}">${esc(ap.interest_bias)}</span>
               <span class="badge b-gray">${esc(ap.experience_depth)}</span>
             </div>
+            ${dynFacetsHtml}
             <div style="font-size:13px;color:var(--ink-2);">
               <span class="badge b-amber">${esc(ca.stance)}</span>
               <span class="badge b-green">干货 ${ca.info_density}/5</span>
