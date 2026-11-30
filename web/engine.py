@@ -149,8 +149,11 @@ def analyze_data(
     min_density: int = 1,
     only_comment_signal: bool = False,
 ) -> dict:
+    all_rows = load_dataset()
+    # 先计算当前领域+关键词下的全集（用于统计“一键纯净去噪”过滤掉了多少营销号/水贴/省了多少时间）
+    base_scope = filter_rows(all_rows, domain=domain, query=query, persona=persona)
     matched = filter_rows(
-        load_dataset(),
+        all_rows,
         domain=domain,
         query=query,
         persona=persona,
@@ -161,13 +164,41 @@ def analyze_data(
         only_comment_signal=only_comment_signal,
     )
 
+    matched_ids = {r["raw"]["sample_id"] for r in matched}
+    filtered_out = [r for r in base_scope if r["raw"]["sample_id"] not in matched_ids]
+    filtered_marketing = sum(
+        1 for r in filtered_out
+        if r["tags"]["author_profile"]["role_type"] == "自媒体/测评/营销号"
+        or r["tags"]["author_profile"]["interest_bias"] == "利益相关/软文引流嫌疑"
+    )
+    filtered_ai_slop = sum(
+        1 for r in filtered_out
+        if r["tags"]["content_analysis"]["content_authenticity"] in ("疑似AI生成水文", "模板化/参数搬运/软文感")
+    )
+    filtered_emotional = sum(
+        1 for r in filtered_out
+        if r["tags"]["content_analysis"]["emotion_level"] >= 4
+    )
+    saved_chars = sum(len(r["raw"].get("content_text", "")) for r in filtered_out)
+    saved_minutes = max(1, round(saved_chars / 450)) if filtered_out else 0
+
+    # 从当前领域样本中动态聚合高频「人群胶囊」
+    chip_counter = Counter()
+    for r in base_scope:
+        for t in r["tags"]["persona_query_index"].get("searchable_tags", [])[:6]:
+            if 2 <= len(t) <= 8:
+                chip_counter[t] += 1
+    persona_chips = [{"tag": tag, "count": cnt} for tag, cnt in chip_counter.most_common(12)]
+
     stance_dist = Counter()
     role_dist = Counter()
     comment_dist = Counter()
     matrix_counts: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
     claims_by_aspect: dict[str, list[dict]] = defaultdict(list)
+    conditions_by_aspect: dict[str, list[str]] = defaultdict(list)
     comment_alerts: list[dict] = []
     cards: list[dict] = []
+    bubbles: list[dict] = []
 
     for row in matched:
         raw, tags = row["raw"], row["tags"]
@@ -191,6 +222,23 @@ def analyze_data(
                 "persona_label": pqi["persona_label"],
                 "url": raw["url"],
             })
+            for cond in ca.get("conditions", [])[:2]:
+                if cond not in conditions_by_aspect[c["aspect"]]:
+                    conditions_by_aspect[c["aspect"]].append(cond)
+
+        bubbles.append({
+            "sample_id": raw["sample_id"],
+            "author": raw["author_name"],
+            "role": role,
+            "stance": stance,
+            "density": ca["info_density"],
+            "emotion": ca["emotion_level"],
+            "credibility": cc["credibility_adjustment"],
+            "comment_signal": cc["comment_signal"],
+            "persona_label": pqi["persona_label"],
+            "summary": ca["one_line_summary"],
+            "url": raw["url"],
+        })
 
         if cc.get("comment_delta"):
             comment_alerts.append({
@@ -224,7 +272,12 @@ def analyze_data(
         })
 
     merged_claims = [
-        {"aspect": aspect, "count": len(items), "claims": items[:8]}
+        {
+            "aspect": aspect,
+            "count": len(items),
+            "conditions": conditions_by_aspect[aspect][:4],
+            "claims": items[:8],
+        }
         for aspect, items in sorted(claims_by_aspect.items(), key=lambda x: len(x[1]), reverse=True)[:12]
     ]
     all_stances = list(stance_dist.keys())
@@ -236,15 +289,43 @@ def analyze_data(
         ],
     }
 
+    filtered_preview = [
+        {
+            "sample_id": r["raw"]["sample_id"],
+            "title": r["raw"]["title"],
+            "author": r["raw"]["author_name"],
+            "persona_label": r["tags"]["persona_query_index"]["persona_label"],
+            "role": r["tags"]["author_profile"]["role_type"],
+            "interest_bias": r["tags"]["author_profile"]["interest_bias"],
+            "authenticity": r["tags"]["content_analysis"]["content_authenticity"],
+            "emotion": r["tags"]["content_analysis"]["emotion_level"],
+            "density": r["tags"]["content_analysis"]["info_density"],
+            "comment_delta": r["tags"]["comment_crosscheck"]["comment_delta"],
+            "url": r["raw"]["url"],
+        }
+        for r in filtered_out[:15]
+    ]
+
     return {
+        "total_in_scope": len(base_scope),
         "total_matched": len(matched),
+        "noise_stats": {
+            "filtered_total": len(filtered_out),
+            "filtered_marketing": filtered_marketing,
+            "filtered_ai_slop": filtered_ai_slop,
+            "filtered_emotional": filtered_emotional,
+            "saved_minutes": saved_minutes,
+        },
+        "persona_chips": persona_chips,
         "stance_distribution": dict(stance_dist),
         "role_distribution": dict(role_dist),
         "comment_distribution": dict(comment_dist),
         "matrix": matrix,
+        "bubbles": bubbles,
         "merged_claims": merged_claims,
         "comment_alerts": comment_alerts[:12],
         "items": cards[:50],
+        "filtered_preview": filtered_preview,
     }
 
 

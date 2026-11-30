@@ -47,3 +47,7 @@ python web/server_local.py
 
 ### 3. 部署到 Azure Container Apps
 将本仓库直接绑定到 Azure Container Apps（自动识别根目录 `Dockerfile`，端口 `8000`），在 Azure 环境变量中按 `.env.example` 配置 `ZHIHU_ACCESS_SECRET` 及可选的 `LLM_*` 参数即可获得公网 HTTPS 访问链接。
+
+## 后续功能规划（Roadmap）
+- [ ] **知乎 OAuth 登录 + 「我关注的人怎么看」视角**（100% 官方 API 合规，兼顾黑客松人气奖加分）：接入 `hackathon-oauth` 后，合法读取当前授权用户的关注列表（`followees`）与收藏夹，在问题分析页与「……的人怎么看」中优先高亮/筛选用户关注的答主观点。
+- [ ] **自训垂类小模型接入**：挂载微调后的 Qwen3 LoRA 推理端点，并在前端增加「自训垂类模型 vs 通用大模型」实时切换与评测对比面板。
