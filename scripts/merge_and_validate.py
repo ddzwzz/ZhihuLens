@@ -29,9 +29,9 @@ def main():
 
     schema = json.loads(Path(args.schema).read_text(encoding="utf-8"))
 
-    # 加载全量原始样本池（兼容 raw_pool_v1.jsonl 和 raw_samples.jsonl）
+    # 加载全量原始样本池（兼容 raw_pool_v1 / raw_deep_pool / raw_samples）
     raw_map = {}
-    for p in [Path("data/raw_samples.jsonl"), Path(args.raw_pool)]:
+    for p in [Path("data/raw_samples.jsonl"), Path(args.raw_pool), Path("data/raw_deep_pool.jsonl")]:
         if p.exists():
             for line in p.open(encoding="utf-8"):
                 if line.strip():
@@ -39,11 +39,11 @@ def main():
                     raw_map[rec["sample_id"]] = rec
 
     eval_ids = set()
-    eval_path = Path(args.eval_file)
-    if eval_path.exists():
-        for line in eval_path.open(encoding="utf-8"):
-            if line.strip():
-                eval_ids.add(json.loads(line)["sample_id"])
+    for ep in [Path(args.eval_file), Path("data/formal_eval_chatml.jsonl")]:
+        if ep.exists():
+            for line in ep.open(encoding="utf-8"):
+                if line.strip():
+                    eval_ids.add(json.loads(line)["sample_id"])
 
     merged = {}
     errors = []
@@ -59,9 +59,12 @@ def main():
             validate_annotation(obj["tags"], schema, sid)
             merged[sid] = {"raw": obj["raw"], "tags": obj["tags"], "source": "gold"}
 
-    # 2. 再扫描看山工作台产出的 data/labeled/*.jsonl
+    # 2. 再扫描看山工作台产出的 data/labeled/*.jsonl（严格跳过 eval_chunk_* 防止评测集泄露）
     labeled_dir = Path(args.labeled_dir)
-    labeled_files = sorted(labeled_dir.glob("*.jsonl")) if labeled_dir.exists() else []
+    labeled_files = [
+        p for p in (sorted(labeled_dir.glob("*.jsonl")) if labeled_dir.exists() else [])
+        if not p.name.startswith("eval_chunk_")
+    ]
     for lf in labeled_files:
         for lineno, line in enumerate(lf.open(encoding="utf-8"), 1):
             if not line.strip():

@@ -33,6 +33,7 @@
 | Wave 3 - 16 | `data/chunks/chunk_16.jsonl` (11条) | `data/labeled/chunk_16.jsonl` | `DONE` | `PASS (11/11, 0报错)` |
 | Eval - 01 | `data/chunks/eval_chunk_01.jsonl` (15条) | `data/labeled/eval_chunk_01.jsonl` | `DONE` | `PASS (15/15, 0报错)` |
 | Eval - 02 | `data/chunks/eval_chunk_02.jsonl` (15条) | `data/labeled/eval_chunk_02.jsonl` | `DONE` | `PASS (15/15, 0报错)` |
+| Wave 4 (Deep) | `data/chunks/deep_chunk_01.jsonl` ~ `deep_chunk_24.jsonl` (共346条) | `data/labeled/deep_chunk_XX.jsonl` | `PENDING` | 4大王牌话题深挖（原生态噪音保留，严禁跳过噪音样本） |
 
 > 后续批次 `chunk_06.jsonl` ~ `chunk_16.jsonl` 待 Wave 1 质检通过后由 Antigravity 自动派发（或若你有余力也可顺延继续，状态填 `DONE`）。
 
