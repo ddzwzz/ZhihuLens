@@ -214,7 +214,22 @@ def analyze_data(
     conditions_by_aspect: dict[str, list[str]] = defaultdict(list)
     comment_alerts: list[dict] = []
     cards: list[dict] = []
-    bubbles: list[dict] = []
+
+    # 立场三极归类（供丝滑渐变条状对抗图：支持 / 中立有条件 / 反对）
+    def stance_bucket(st: str) -> str:
+        if st in ("明确支持/推荐", "有条件支持"):
+            return "pro"
+        if st in ("明确反对/劝退", "有条件反对/慎选"):
+            return "con"
+        return "mid"
+
+    overall_bar = {"pro": 0, "mid": 0, "con": 0}
+    role_bars_raw: dict[str, dict[str, int]] = defaultdict(lambda: {"pro": 0, "mid": 0, "con": 0})
+    length_bars_raw: dict[str, dict[str, int]] = {
+        "短回答 (<350字)": {"pro": 0, "mid": 0, "con": 0, "emo_sum": 0},
+        "中篇回答 (350-900字)": {"pro": 0, "mid": 0, "con": 0, "emo_sum": 0},
+        "长深度回答 (>900字)": {"pro": 0, "mid": 0, "con": 0, "emo_sum": 0},
+    }
 
     for row in matched:
         raw, tags = row["raw"], row["tags"]
@@ -230,6 +245,14 @@ def analyze_data(
         comment_dist[cc["comment_signal"]] += 1
         matrix_counts[role][stance] += 1
 
+        bk = stance_bucket(stance)
+        overall_bar[bk] += 1
+        role_bars_raw[role][bk] += 1
+        text_len = len(raw.get("content_text", ""))
+        l_key = "短回答 (<350字)" if text_len < 350 else ("中篇回答 (350-900字)" if text_len <= 900 else "长深度回答 (>900字)")
+        length_bars_raw[l_key][bk] += 1
+        length_bars_raw[l_key]["emo_sum"] += ca["emotion_level"]
+
         for c in ca.get("atomic_claims", []):
             claims_by_aspect[c["aspect"]].append({
                 "claim": c["claim"],
@@ -241,20 +264,6 @@ def analyze_data(
             for cond in ca.get("conditions", [])[:2]:
                 if cond not in conditions_by_aspect[c["aspect"]]:
                     conditions_by_aspect[c["aspect"]].append(cond)
-
-        bubbles.append({
-            "sample_id": raw["sample_id"],
-            "author": raw["author_name"],
-            "role": role,
-            "stance": stance,
-            "density": ca["info_density"],
-            "emotion": ca["emotion_level"],
-            "credibility": cc["credibility_adjustment"],
-            "comment_signal": cc["comment_signal"],
-            "persona_label": pqi["persona_label"],
-            "summary": ca["one_line_summary"],
-            "url": raw["url"],
-        })
 
         if cc.get("comment_delta"):
             comment_alerts.append({
@@ -322,6 +331,43 @@ def analyze_data(
         for r in filtered_out[:15]
     ]
 
+    def to_bar(label: str, d: dict, extra: str = "") -> dict:
+        tot = d["pro"] + d["mid"] + d["con"]
+        if tot == 0:
+            return {"label": label, "total": 0, "pro_pct": 0, "mid_pct": 0, "con_pct": 0, "pro": 0, "mid": 0, "con": 0, "extra": extra}
+        pro_p = round(d["pro"] / tot * 100, 1)
+        con_p = round(d["con"] / tot * 100, 1)
+        mid_p = round(max(0.0, 100.0 - pro_p - con_p), 1)
+        return {
+            "label": label, "total": tot,
+            "pro": d["pro"], "mid": d["mid"], "con": d["con"],
+            "pro_pct": pro_p, "mid_pct": mid_p, "con_pct": con_p,
+            "extra": extra,
+        }
+
+    role_confrontation = [
+        to_bar(role.split("/")[0], role_bars_raw[role])
+        for role, _ in role_dist.most_common(6)
+    ]
+    length_confrontation = []
+    for lk, ld in length_bars_raw.items():
+        tot = ld["pro"] + ld["mid"] + ld["con"]
+        avg_emo = round(ld["emo_sum"] / tot, 1) if tot else 0
+        length_confrontation.append(to_bar(lk, ld, extra=f"平均情绪 {avg_emo}/5"))
+
+    # 小话题全景概览摘要
+    top_aspects = [g["aspect"] for g in merged_claims[:4]]
+    top_roles = [f"{r.split('/')[0]}({c}人)" for r, c in role_dist.most_common(3)]
+    warn_cnt = sum(1 for a in comment_alerts if a["credibility"] == "提示核查/降权")
+    good_cnt = sum(1 for a in comment_alerts if a["credibility"] == "增强可信")
+    overall_b = to_bar("全量回答总对抗", overall_bar)
+    topic_digest = {
+        "headline": f"共覆盖 {len(matched)} 条有效回答：支持/有条件支持 {overall_b['pro_pct']}% · 中立/经历 {overall_b['mid_pct']}% · 反对/劝退 {overall_b['con_pct']}%",
+        "who_speaks": "主力发声群体：" + ("、".join(top_roles) if top_roles else "暂无"),
+        "core_focus": "高频讨论切面：" + (" / ".join(top_aspects) if top_aspects else "暂无"),
+        "comment_pulse": f"评论区交叉验证：{good_cnt} 条获同经历印证，{warn_cnt} 条触发打脸/降权预警",
+    }
+
     return {
         "total_in_scope": len(base_scope),
         "total_matched": len(matched),
@@ -332,13 +378,18 @@ def analyze_data(
             "filtered_emotional": filtered_emotional,
             "saved_minutes": saved_minutes,
         },
+        "topic_digest": topic_digest,
+        "confrontation": {
+            "overall": overall_b,
+            "by_role": role_confrontation,
+            "by_length": length_confrontation,
+        },
         "persona_chips": persona_chips,
         "dynamic_facets": dynamic_facets,
         "stance_distribution": dict(stance_dist),
         "role_distribution": dict(role_dist),
         "comment_distribution": dict(comment_dist),
         "matrix": matrix,
-        "bubbles": bubbles,
         "merged_claims": merged_claims,
         "comment_alerts": comment_alerts[:12],
         "items": cards[:50],
