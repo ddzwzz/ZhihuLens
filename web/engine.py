@@ -119,18 +119,49 @@ def filter_rows(
     return [x[3] for x in scored]
 
 
+def clean_author(raw: dict) -> str:
+    name = (raw.get("author_name") or "").strip()
+    return name if name else "知乎匿名答主"
+
+
 def get_meta() -> dict:
     rows = load_dataset()
     domain_counts = Counter(r["raw"].get("domain", "其他") for r in rows)
     topics_by_domain: dict[str, list[str]] = defaultdict(list)
+    titles_by_domain: dict[str, Counter] = defaultdict(Counter)
     for r in rows:
         d = r["raw"].get("domain", "其他")
-        q = r["raw"].get("query", "")
+        q = (r["raw"].get("query") or "").strip()
+        t = (r["raw"].get("title") or "").strip()
         if q and q not in topics_by_domain[d]:
             topics_by_domain[d].append(q)
+        if t:
+            titles_by_domain[d][t] += 1
+
+    domains_list = []
+    for k, v in domain_counts.items():
+        is_single = ("单题" in k) or ("全景" in k)
+        top_title = titles_by_domain[k].most_common(1)[0][0] if titles_by_domain[k] else (topics_by_domain[k][0] if topics_by_domain[k] else k)
+        domains_list.append({
+            "name": k,
+            "count": v,
+            "is_single": is_single,
+            "question_title": top_title,
+            "topics": topics_by_domain[k],
+        })
+
+    # 优先将有体量的单问题全景排在最前（>=15条），其次多领域全景，最后才放极少量试水样本
+    domains_list.sort(
+        key=lambda d: (
+            2 if (d["is_single"] and d["count"] >= 15) else (1 if d["count"] >= 10 else 0),
+            d["count"],
+        ),
+        reverse=True,
+    )
+
     return {
         "total_samples": len(rows),
-        "domains": [{"name": k, "count": v, "topics": topics_by_domain[k]} for k, v in domain_counts.items()],
+        "domains": domains_list,
         "engines": {
             "zhihu_live_api": bool(os.environ.get("ZHIHU_ACCESS_SECRET")),
             "llm_endpoint": os.environ.get("LLM_MODEL", "结构化极速引擎"),
@@ -182,29 +213,53 @@ def analyze_data(
     saved_chars = sum(len(r["raw"].get("content_text", "")) for r in filtered_out)
     saved_minutes = max(1, round(saved_chars / 450)) if filtered_out else 0
 
-    # 从当前领域样本中动态聚合高频「人群胶囊」
+    # 从当前领域样本中动态聚合高频「人群胶囊」与精炼「话题自适应动态分面轴」
     chip_counter = Counter()
     facet_map: dict[str, Counter] = defaultdict(Counter)
     for r in base_scope:
         for t in r["tags"]["persona_query_index"].get("searchable_tags", [])[:6]:
-            if 2 <= len(t) <= 8:
-                chip_counter[t] += 1
+            t_clean = (t or "").strip()
+            if 2 <= len(t_clean) <= 9:
+                chip_counter[t_clean] += 1
         for f in r["tags"]["author_profile"].get("topic_facets", []):
             axis = (f.get("axis") or "").strip()
             val = (f.get("value") or "").strip()
-            if axis and val:
+            if axis and val and 2 <= len(val) <= 16:
                 facet_map[axis][val] += 1
-    persona_chips = [{"tag": tag, "count": cnt} for tag, cnt in chip_counter.most_common(12)]
-    # 聚合最丰富的 6 组「话题自适应动态分面轴」
+
+    persona_chips = [{"tag": tag, "count": cnt} for tag, cnt in chip_counter.most_common(14)]
     dynamic_facets = []
-    for axis, val_counter in sorted(
-        facet_map.items(), key=lambda kv: (sum(kv[1].values()), len(kv[1])), reverse=True
-    )[:6]:
+    # 首行固定提供高命中率的精炼人群/特征标签，确保任意话题都有极简可点选的高频胶囊
+    top_chips = [c for c in persona_chips if c["count"] >= 2][:8] or persona_chips[:8]
+    if top_chips:
         dynamic_facets.append({
-            "axis": axis,
-            "total": sum(val_counter.values()),
-            "values": [{"value": v, "count": c} for v, c in val_counter.most_common(8)],
+            "axis": "高频人群特征",
+            "total": sum(c["count"] for c in top_chips),
+            "values": [{"value": c["tag"], "count": c["count"]} for c in top_chips],
         })
+
+    # 聚合最精炼、信息量最高的 3 组话题自适应分面轴（过滤满屏长句 1 次标签）
+    for axis, val_counter in sorted(
+        facet_map.items(),
+        key=lambda kv: (
+            sum(c for v, c in kv[1].items() if c >= 2 or len(v) <= 11),
+            sum(1 for v, c in kv[1].items() if c >= 2),
+        ),
+        reverse=True,
+    ):
+        if len(dynamic_facets) >= 4:
+            break
+        curated = [
+            {"value": v, "count": c}
+            for v, c in val_counter.most_common(12)
+            if (c >= 2 and len(v) <= 14) or len(v) <= 11
+        ][:7]
+        if len(curated) >= 2:
+            dynamic_facets.append({
+                "axis": axis,
+                "total": sum(x["count"] for x in curated),
+                "values": curated,
+            })
 
     stance_dist = Counter()
     role_dist = Counter()
@@ -253,11 +308,12 @@ def analyze_data(
         length_bars_raw[l_key][bk] += 1
         length_bars_raw[l_key]["emo_sum"] += ca["emotion_level"]
 
+        author_disp = clean_author(raw)
         for c in ca.get("atomic_claims", []):
             claims_by_aspect[c["aspect"]].append({
                 "claim": c["claim"],
                 "polarity": c["polarity"],
-                "author": raw["author_name"],
+                "author": author_disp,
                 "persona_label": pqi["persona_label"],
                 "url": raw["url"],
             })
@@ -269,7 +325,7 @@ def analyze_data(
             comment_alerts.append({
                 "sample_id": raw["sample_id"],
                 "title": raw["title"],
-                "author": raw["author_name"],
+                "author": author_disp,
                 "persona_label": pqi["persona_label"],
                 "signal": cc["comment_signal"],
                 "credibility": cc["credibility_adjustment"],
@@ -282,11 +338,12 @@ def analyze_data(
             "domain": raw["domain"],
             "title": raw["title"],
             "url": raw["url"],
-            "author_name": raw["author_name"],
+            "author_name": author_disp,
             "author_headline": raw["author_headline"],
             "author_badge_text": raw["author_badge_text"],
             "vote_up_count": raw["vote_up_count"],
             "comment_count": raw["comment_count"],
+            "text_len": text_len,
             "create_date": raw["create_date"],
             "edit_date": raw["edit_date"],
             "persona_label": pqi["persona_label"],
@@ -296,15 +353,92 @@ def analyze_data(
             "comment_crosscheck": cc,
         })
 
-    merged_claims = [
-        {
+    merged_claims = []
+    for aspect, items in sorted(claims_by_aspect.items(), key=lambda x: len(x[1]), reverse=True)[:12]:
+        pro_c = sum(1 for x in items if x["polarity"] == "正面")
+        con_c = sum(1 for x in items if x["polarity"] == "负面")
+        mid_c = len(items) - pro_c - con_c
+        merged_claims.append({
             "aspect": aspect,
             "count": len(items),
+            "pro": pro_c,
+            "mid": mid_c,
+            "con": con_c,
             "conditions": conditions_by_aspect[aspect][:4],
-            "claims": items[:8],
-        }
-        for aspect, items in sorted(claims_by_aspect.items(), key=lambda x: len(x[1]), reverse=True)[:12]
+            "claims": items[:10],
+        })
+
+    # 代表性短/长回答声音脉冲（用于补充评论区测谎仪，使单题右栏始终饱满有洞察）
+    voice_pulses = []
+    seen_pulse_ids = set()
+    # 优先选高干货代表 + 高情绪典型短回答
+    high_den_sorted = sorted(matched, key=lambda r: (r["tags"]["content_analysis"]["info_density"], r["raw"].get("vote_up_count", 0)), reverse=True)
+    high_emo_short = sorted(
+        [r for r in matched if len(r["raw"].get("content_text", "")) < 350],
+        key=lambda r: (r["tags"]["content_analysis"]["emotion_level"], r["tags"]["content_analysis"]["info_density"]),
+        reverse=True,
+    )
+    for bucket_label, src_list, cap in [("深度代表", high_den_sorted, 3), ("短评情绪脉冲", high_emo_short, 3)]:
+        cnt = 0
+        for r in src_list:
+            sid = r["raw"]["sample_id"]
+            if sid in seen_pulse_ids:
+                continue
+            seen_pulse_ids.add(sid)
+            voice_pulses.append({
+                "kind": bucket_label,
+                "sample_id": sid,
+                "author": clean_author(r["raw"]),
+                "persona_label": r["tags"]["persona_query_index"]["persona_label"],
+                "role": r["tags"]["author_profile"]["role_type"].split("/")[0],
+                "stance": r["tags"]["content_analysis"]["stance"],
+                "emotion": r["tags"]["content_analysis"]["emotion_level"],
+                "density": r["tags"]["content_analysis"]["info_density"],
+                "summary": r["tags"]["content_analysis"]["one_line_summary"],
+                "url": r["raw"]["url"],
+            })
+            cnt += 1
+            if cnt >= cap:
+                break
+
+    # 根据当前话题动态生成 3 个高价值「问透这类人」建议（跳过身份不明/自媒体与过长词）
+    prefer_roles = [
+        r.split("/")[0]
+        for r, _ in role_dist.most_common()
+        if r.split("/")[0] not in ("身份不明", "自媒体")
     ]
+    if not prefer_roles:
+        prefer_roles = [r.split("/")[0] for r, _ in role_dist.most_common(2)]
+    short_tags = [
+        c["tag"] for c in persona_chips
+        if 2 <= len(c["tag"]) <= 8 and c["tag"] not in prefer_roles
+    ]
+    quick_questions = []
+    if prefer_roles:
+        quick_questions.append({"label": f"{prefer_roles[0]}怎么看这个问题？", "kw": prefer_roles[0]})
+    if len(prefer_roles) > 1:
+        quick_questions.append({"label": f"{prefer_roles[1]}的核心分歧是什么？", "kw": prefer_roles[1]})
+    if short_tags:
+        quick_questions.append({"label": f"「{short_tags[0]}」视角下有哪些共识？", "kw": short_tags[0]})
+    elif len(prefer_roles) > 2:
+        quick_questions.append({"label": f"{prefer_roles[2]}有哪些避坑提醒？", "kw": prefer_roles[2]})
+
+    short_total = sum(1 for r in matched if len(r["raw"].get("content_text", "")) < 350)
+    high_den_total = sum(1 for r in matched if r["tags"]["content_analysis"]["info_density"] >= 4)
+    noise_in_scope = sum(
+        1 for r in base_scope
+        if r["tags"]["author_profile"]["role_type"] == "自媒体/测评/营销号"
+        or r["tags"]["author_profile"]["interest_bias"] == "利益相关/软文引流嫌疑"
+        or r["tags"]["content_analysis"]["content_authenticity"] in ("疑似AI生成水文", "模板化/参数搬运/软文感")
+    )
+    hero_kpis = {
+        "total_matched": len(matched),
+        "total_in_scope": len(base_scope),
+        "short_count": short_total,
+        "short_pct": round(short_total / len(matched) * 100, 1) if matched else 0.0,
+        "high_density_count": high_den_total,
+        "noise_detected": noise_in_scope,
+    }
     all_stances = list(stance_dist.keys())
     matrix = {
         "stances": all_stances,
@@ -318,7 +452,7 @@ def analyze_data(
         {
             "sample_id": r["raw"]["sample_id"],
             "title": r["raw"]["title"],
-            "author": r["raw"]["author_name"],
+            "author": clean_author(r["raw"]),
             "persona_label": r["tags"]["persona_query_index"]["persona_label"],
             "role": r["tags"]["author_profile"]["role_type"],
             "interest_bias": r["tags"]["author_profile"]["interest_bias"],
@@ -345,15 +479,37 @@ def analyze_data(
             "extra": extra,
         }
 
-    role_confrontation = [
-        to_bar(role.split("/")[0], role_bars_raw[role])
-        for role, _ in role_dist.most_common(6)
-    ]
+    total_matched_safe = max(1, len(matched))
+    role_confrontation = []
+    for role, cnt in role_dist.most_common(6):
+        share_pct = round(cnt / total_matched_safe * 100, 1)
+        b = to_bar(role.split("/")[0], role_bars_raw[role])
+        b["share_pct"] = share_pct
+        role_confrontation.append(b)
+
     length_confrontation = []
     for lk, ld in length_bars_raw.items():
         tot = ld["pro"] + ld["mid"] + ld["con"]
         avg_emo = round(ld["emo_sum"] / tot, 1) if tot else 0
-        length_confrontation.append(to_bar(lk, ld, extra=f"平均情绪 {avg_emo}/5"))
+        b = to_bar(lk, ld, extra=f"平均情绪 {avg_emo}/5")
+        b["avg_emotion"] = avg_emo
+        b["share_pct"] = round(tot / total_matched_safe * 100, 1)
+        length_confrontation.append(b)
+
+    canonical_stances = [
+        ("明确支持/推荐", "pro", "明确支持"),
+        ("有条件支持", "pro", "有条件支持"),
+        ("中立权衡/视情况", "mid", "中立权衡"),
+        ("客观陈述/经历分享", "mid", "客观经历"),
+        ("质疑问题前提/转移焦点", "mid", "质疑前提/跑题"),
+        ("有条件反对/慎选", "con", "有条件反对"),
+        ("明确反对/劝退", "con", "明确反对"),
+    ]
+    stance_breakdown = [
+        {"stance": st, "short": short_lbl, "bucket": bk, "count": stance_dist.get(st, 0)}
+        for st, bk, short_lbl in canonical_stances
+        if stance_dist.get(st, 0) > 0
+    ]
 
     # 小话题全景概览摘要
     top_aspects = [g["aspect"] for g in merged_claims[:4]]
@@ -379,8 +535,12 @@ def analyze_data(
             "saved_minutes": saved_minutes,
         },
         "topic_digest": topic_digest,
+        "hero_kpis": hero_kpis,
+        "quick_questions": quick_questions,
+        "voice_pulses": voice_pulses,
         "confrontation": {
             "overall": overall_b,
+            "stance_breakdown": stance_breakdown,
             "by_role": role_confrontation,
             "by_length": length_confrontation,
         },
@@ -432,8 +592,16 @@ def ask_persona_query(
             "citations": [],
         }
 
-    stances = Counter(r["tags"]["content_analysis"]["stance"] for r in top)
-    stance_str = "、".join(f"{k}({v}人)" for k, v in stances.most_common())
+    stances = Counter(r["tags"]["content_analysis"]["stance"] for r in matched)
+    stance_str = "、".join(f"{k}({v}人)" for k, v in stances.most_common(4))
+    pro_n = sum(v for k, v in stances.items() if k in ("明确支持/推荐", "有条件支持"))
+    con_n = sum(v for k, v in stances.items() if k in ("明确反对/劝退", "有条件反对/慎选"))
+    mid_n = len(matched) - pro_n - con_n
+    tot_m = max(1, len(matched))
+    pro_p = round(pro_n / tot_m * 100, 1)
+    con_p = round(con_n / tot_m * 100, 1)
+    mid_p = round(max(0.0, 100.0 - pro_p - con_p), 1)
+    stance_bar = {"pro": pro_n, "mid": mid_n, "con": con_n, "pro_pct": pro_p, "mid_pct": mid_p, "con_pct": con_p}
 
     citations = []
     evidence_lines = []
@@ -442,12 +610,16 @@ def ask_persona_query(
         pqi = tags["persona_query_index"]
         ca = tags["content_analysis"]
         cc = tags["comment_crosscheck"]
+        author_disp = clean_author(raw)
         citations.append({
             "index": idx,
-            "author": raw["author_name"],
+            "author": author_disp,
             "persona_label": pqi["persona_label"],
+            "role": tags["author_profile"]["role_type"].split("/")[0],
             "stance": ca["stance"],
+            "density": ca["info_density"],
             "summary": ca["one_line_summary"],
+            "conditions": ca.get("conditions", [])[:2],
             "comment_signal": cc["comment_signal"],
             "comment_delta": cc["comment_delta"],
             "url": raw["url"],
@@ -455,9 +627,10 @@ def ask_persona_query(
         delta_txt = f" | 评论区补充：{'；'.join(cc['comment_delta'])}" if cc["comment_delta"] else ""
         cond_txt = f" | 成立前提：{'；'.join(ca['conditions'])}" if ca["conditions"] else ""
         evidence_lines.append(
-            f"[{idx}] {pqi['persona_label']}（{raw['author_name']}，立场：{ca['stance']}）：{ca['one_line_summary']}{cond_txt}{delta_txt}"
+            f"[{idx}] {pqi['persona_label']}（{author_disp}，立场：{ca['stance']}）：{ca['one_line_summary']}{cond_txt}{delta_txt}"
         )
 
+    deltas = [d for c in citations for d in c["comment_delta"]][:4]
     llm_key = os.environ.get("LLM_API_KEY", "")
     llm_base = os.environ.get("LLM_BASE_URL", "")
     llm_model = os.environ.get("LLM_MODEL", "")
@@ -465,7 +638,7 @@ def ask_persona_query(
         try:
             prompt = (
                 f"用户提问：{question}\n"
-                f"已从知乎精准筛选出 {len(top)} 位符合特征的回答者（立场分布：{stance_str}）。\n"
+                f"已从知乎精准筛选出 {len(matched)} 位符合特征的回答者（立场分布：{stance_str}）。\n"
                 f"请严格基于以下结构化证据，用 150-260 字总结「这类人怎么看、核心共识与分歧是什么、有哪些成立前提、评论区爆出了哪些补充/避坑点」，并在关键结论后用 [1][2] 标注引用编号：\n\n"
                 + "\n".join(evidence_lines)
             )
@@ -485,11 +658,18 @@ def ask_persona_query(
             )
             with urllib.request.urlopen(req_http, timeout=40) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
-            return {"answer": data["choices"][0]["message"]["content"], "matched_count": len(matched), "used_llm": llm_model, "citations": citations}
+            return {
+                "answer": data["choices"][0]["message"]["content"],
+                "matched_count": len(matched),
+                "stance_bar": stance_bar,
+                "stance_summary": [{"stance": k, "count": v} for k, v in stances.most_common()],
+                "comment_deltas": deltas,
+                "used_llm": llm_model,
+                "citations": citations,
+            }
         except Exception:
             pass
 
-    deltas = [d for c in citations for d in c["comment_delta"]][:3]
     lines = [
         f"共精准定位到 **{len(matched)}** 位符合特征的知乎回答者（展示高干货前 {len(top)} 位），立场分布：**{stance_str}**。",
         "",
@@ -503,7 +683,15 @@ def ask_persona_query(
         for d in deltas:
             lines.append(f"- {d}")
 
-    return {"answer": "\n".join(lines), "matched_count": len(matched), "used_llm": "structured-engine", "citations": citations}
+    return {
+        "answer": "\n".join(lines),
+        "matched_count": len(matched),
+        "stance_bar": stance_bar,
+        "stance_summary": [{"stance": k, "count": v} for k, v in stances.most_common()],
+        "comment_deltas": deltas,
+        "used_llm": "structured-engine",
+        "citations": citations,
+    }
 
 
 def live_zhihu_search(query: str, count: int = 5) -> dict:
