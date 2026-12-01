@@ -29,14 +29,15 @@ def main():
 
     schema = json.loads(Path(args.schema).read_text(encoding="utf-8"))
 
-    # 加载全量原始样本池（兼容 raw_pool_v1 / raw_deep_pool / single_topic / raw_samples）
+    # 加载全量原始样本池（兼容 raw_pool_v1 / raw_deep_pool / 所有 single_topic_*.jsonl / raw_samples）
     raw_map = {}
-    for p in [
+    pool_files = [
         Path("data/raw_samples.jsonl"),
         Path(args.raw_pool),
         Path("data/raw_deep_pool.jsonl"),
-        Path("data/single_topic_ev_regret.jsonl"),
-    ]:
+        *sorted(Path("data").glob("single_topic_*.jsonl")),
+    ]
+    for p in pool_files:
         if p.exists():
             for line in p.open(encoding="utf-8"):
                 if line.strip():
