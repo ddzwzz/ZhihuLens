@@ -33,6 +33,7 @@ def main():
     parser.add_argument("--prefix", required=True, help="Chunk filename prefix, e.g. hot_ring")
     parser.add_argument("--max-pages", type=int, default=12, help="Max 50-item pages (12*50=600 answers)")
     parser.add_argument("--chunk-size", type=int, default=20)
+    parser.add_argument("--search-query", action="append", help="Extra zhihu_search queries to enrich comments/headlines")
     args = parser.parse_args()
 
     cli = os.environ.get("ZHIHU_CLI_PATH", DEFAULT_CLI)
@@ -40,9 +41,9 @@ def main():
     clean_q_url = f"https://www.zhihu.com/question/{qid}"
     records: dict[str, dict] = {}
 
-    # 1. 先用 search zhihu 拉取带简介 + 认证 + 精选评论的同题高赞回答（严格按 qid 过滤！）
+    # 1. 先用多路 search zhihu 拉取带简介 + 认证 + 精选评论的同题高赞回答（严格按 qid 过滤！）
     short_kw = re.sub(r"[，。？！、：；「」《》]", " ", args.title).strip()
-    queries = [short_kw[:24], "14万 戒指 5000 尾款", "游客 捡到 14万 戒指 和解"]
+    queries = args.search_query if args.search_query else [short_kw[:24]]
     for q in queries:
         for it in fetch_zhihu_search(cli, q, 10):
             url = it.get("Url") or ""
@@ -52,7 +53,10 @@ def main():
             rec["title"] = args.title
             token = url.split("/answer/")[-1].split("?")[0] if "/answer/" in url else rec["sample_id"]
             if rec["content_text"]:
-                records[token] = rec
+                # 若已有同 token 记录，保留带评论/简介更丰富的版本
+                old = records.get(token)
+                if not old or len(rec["top_comments"]) > len(old["top_comments"]):
+                    records[token] = rec
         time.sleep(0.5)
 
     # 2. 用 question answers 持续翻页拉取该问题下全部回答（带 0.8s 防 QPS 限流间隔）
