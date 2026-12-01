@@ -710,7 +710,7 @@
   <div id="tooltip"></div>
 
   <script>
-    let currentDomain = "消费决策";
+    let currentDomain = "单题全景·后悔买电车";
     let pureMode = false;
     let timer = null;
     let selectedDynamicTags = [];
@@ -810,7 +810,10 @@
         `${meta.total_samples} 条真实知乎样本 · ${meta.domains.length} 大领域`;
 
       const tabs = document.getElementById("domainTabs");
-      const all = [{ name: "全部", count: meta.total_samples }, ...meta.domains];
+      // 单题全景置顶为默认主视图，其余领域作为扩展浏览
+      const sortedDomains = [...meta.domains].sort((a, b) => (b.name.startsWith("单题全景") ? 1 : 0) - (a.name.startsWith("单题全景") ? 1 : 0));
+      const all = [...sortedDomains, { name: "全部", count: meta.total_samples }];
+      if (!all.some(d => d.name === currentDomain) && all.length) currentDomain = all[0].name;
       tabs.innerHTML = all.map(d =>
         `<button class="d-tab ${d.name === currentDomain ? 'active' : ''}" onclick="selectDomain('${esc(d.name)}', this)">${esc(d.name)} (${d.count})</button>`
       ).join("");
