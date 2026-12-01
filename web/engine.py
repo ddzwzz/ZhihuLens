@@ -660,13 +660,17 @@ def analyze_data(
         text_len = len(raw.get("content_text", ""))
         author_disp = clean_author(raw)
         eff_st = resolve_canonical_stance(row)
+        eff_bk = stance_bucket(eff_st)
         disp_st = format_stance(row, eff_st)
         for c in ca.get("atomic_claims", []):
             claims_by_aspect[c["aspect"]].append({
+                "sample_id": raw["sample_id"],
                 "claim": c["claim"],
                 "polarity": c["polarity"],
+                "stance_bucket": eff_bk,
                 "author": author_disp,
                 "persona_label": pqi["persona_label"],
+                "role": ap["role_type"].split("/")[0],
                 "url": raw["url"],
             })
             for cond in ca.get("conditions", [])[:2]:
@@ -710,17 +714,21 @@ def analyze_data(
 
     merged_claims = []
     for aspect, items in sorted(claims_by_aspect.items(), key=lambda x: len(x[1]), reverse=True)[:12]:
-        pro_c = sum(1 for x in items if x["polarity"] == "正面")
-        con_c = sum(1 for x in items if x["polarity"] == "负面")
-        mid_c = len(items) - pro_c - con_c
+        # 严格按回答锚定宾语后的 canonical stance_bucket 划分正反阵营，杜绝“正/负”极性与宾语错位
+        pro_items = [x for x in items if x.get("stance_bucket") == "pro"]
+        con_items = [x for x in items if x.get("stance_bucket") == "con"]
+        mid_items = [x for x in items if x.get("stance_bucket") not in ("pro", "con")]
         merged_claims.append({
             "aspect": aspect,
             "count": len(items),
-            "pro": pro_c,
-            "mid": mid_c,
-            "con": con_c,
+            "pro": len(pro_items),
+            "mid": len(mid_items),
+            "con": len(con_items),
             "conditions": conditions_by_aspect[aspect][:4],
             "claims": items[:10],
+            "pro_claims": pro_items[:3],
+            "con_claims": con_items[:3],
+            "mid_claims": mid_items[:2],
         })
 
     # 代表性短/长回答声音脉冲（跟随阅读展示层，折叠纯情绪时展示有实质观点的短评脉冲）
@@ -851,6 +859,32 @@ def analyze_data(
         b["share_pct"] = share_pct
         role_confrontation.append(b)
 
+    # 自动计算「群体认知反差雷达」：找出样本量>=5的具名群体中，对锚定命题立场差距最大的一组
+    contrast_radar = None
+    eligible_roles = [r for r in role_confrontation if r["total"] >= 5 and r["label"] != "身份不明"]
+    if len(eligible_roles) >= 2:
+        best = None
+        for metric_key, metric_lbl, bucket_name in [
+            ("pro_pct", stance_spec["pro_short"], "pro"),
+            ("con_pct", stance_spec["con_short"], "con"),
+        ]:
+            s_roles = sorted(eligible_roles, key=lambda x: x[metric_key], reverse=True)
+            hi, lo = s_roles[0], s_roles[-1]
+            gap = round(hi[metric_key] - lo[metric_key], 1)
+            if gap >= 12.0 and (best is None or gap > best["gap"]):
+                best = {
+                    "high_role": hi["label"],
+                    "high_pct": hi[metric_key],
+                    "high_total": hi["total"],
+                    "low_role": lo["label"],
+                    "low_pct": lo[metric_key],
+                    "low_total": lo["total"],
+                    "gap": gap,
+                    "metric_label": metric_lbl,
+                    "bucket": bucket_name,
+                }
+        contrast_radar = best
+
     length_confrontation = []
     for lk, ld in length_bars_raw.items():
         tot = ld["pro"] + ld["mid"] + ld["con"]
@@ -928,6 +962,7 @@ def analyze_data(
             "stance_breakdown": stance_breakdown,
             "by_role": role_confrontation,
             "by_length": length_confrontation,
+            "contrast_radar": contrast_radar,
         },
         "persona_chips": persona_chips,
         "dynamic_facets": dynamic_facets,
@@ -937,7 +972,7 @@ def analyze_data(
         "matrix": matrix,
         "merged_claims": merged_claims,
         "comment_alerts": comment_alerts[:12],
-        "items": cards[:300],
+        "items": cards[:500],
         "filtered_preview": filtered_preview,
     }
 
@@ -1008,6 +1043,7 @@ def ask_persona_query(
         bk = "pro" if eff_st in ("明确支持/推荐", "有条件支持") else ("con" if eff_st in ("明确反对/劝退", "有条件反对/慎选") else "mid")
         citations.append({
             "index": idx,
+            "sample_id": raw["sample_id"],
             "author": author_disp,
             "persona_label": pqi["persona_label"],
             "role": tags["author_profile"]["role_type"].split("/")[0],

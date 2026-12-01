@@ -417,21 +417,21 @@
     .f-checks label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
     .f-checks input { accent-color: var(--zhihu); }
 
-    main { padding: 24px 0 64px; }
+    main { padding: 18px 0 64px; }
 
-    /* ========== 去噪省时战报条 ========== */
+    /* ========== 紧凑纯情绪统计保真条 ========== */
     .savings-bar {
       display: none;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      background: linear-gradient(90deg, #ecfdf5 0%, #f3fef9 100%);
+      background: linear-gradient(90deg, #ecfdf5 0%, #f5fefb 100%);
       border: 1px solid var(--emerald-border);
       color: #065f46;
-      border-radius: 14px;
-      padding: 11px 18px;
-      margin-bottom: 18px;
-      font-size: 13px;
+      border-radius: 12px;
+      padding: 8px 15px;
+      margin-bottom: 14px;
+      font-size: 12.5px;
       font-weight: 500;
       box-shadow: var(--shadow-sm);
     }
@@ -1181,9 +1181,8 @@
       flex-direction: column;
       gap: 10px;
       max-height: calc(100vh - 200px);
-      min-height: 360px;
       overflow-y: auto;
-      padding: 2px 6px 26px 2px;
+      padding: 2px 6px 14px 2px;
       scrollbar-width: thin;
       scrollbar-color: rgba(15, 23, 42, 0.14) transparent;
     }
@@ -1636,6 +1635,112 @@
       margin-left: 6px;
       background: #fff;
     }
+
+    /* ========== 交互式光谱阵营点选 ========== */
+    .sp-side.camp-btn {
+      padding: 6px 10px;
+      border-radius: 11px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all 0.16s var(--ease);
+    }
+    .sp-side.camp-btn:hover { background: rgba(255, 255, 255, 0.85); border-color: var(--hairline); }
+    .sp-side.camp-btn.camp-active-pro { background: #fff; border-color: rgba(0, 102, 255, 0.35); box-shadow: 0 2px 10px rgba(0, 102, 255, 0.1); }
+    .sp-side.camp-btn.camp-active-mid { background: #fff; border-color: rgba(100, 116, 139, 0.35); box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06); }
+    .sp-side.camp-btn.camp-active-con { background: #fff; border-color: rgba(225, 29, 72, 0.35); box-shadow: 0 2px 10px rgba(225, 29, 72, 0.1); }
+
+    /* ========== 群体认知反差雷达条 ========== */
+    .contrast-radar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 13px;
+      padding: 9px 14px;
+      border-radius: 12px;
+      background: linear-gradient(90deg, rgba(0, 102, 255, 0.055) 0%, rgba(225, 29, 72, 0.045) 100%);
+      border: 1px solid rgba(0, 102, 255, 0.13);
+      font-size: 12.5px;
+      color: var(--ink-2);
+    }
+    .contrast-radar.show { display: flex; }
+    .contrast-left { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .contrast-badge {
+      font-size: 11px;
+      font-weight: 700;
+      color: #fff;
+      background: linear-gradient(135deg, var(--zhihu), #4f46e5);
+      padding: 2px 8px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+    .contrast-gap { font-weight: 700; color: var(--rose); }
+    .contrast-actions { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .contrast-chip {
+      border: 1px solid var(--hairline-strong);
+      background: #fff;
+      color: var(--ink-2);
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.14s;
+    }
+    .contrast-chip:hover { border-color: var(--zhihu); color: var(--zhihu); background: var(--zhihu-soft); }
+
+    /* ========== 核心观点：正反交锋双栏视图 ========== */
+    .clash-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    @media (max-width: 680px) { .clash-grid { grid-template-columns: 1fr; } }
+    .clash-col {
+      border-radius: 10px;
+      padding: 10px 12px;
+      border: 1px solid var(--hairline);
+    }
+    .clash-col.pro {
+      background: linear-gradient(180deg, #f5f9ff 0%, #ffffff 100%);
+      border-top: 2px solid rgba(0, 102, 255, 0.45);
+    }
+    .clash-col.con {
+      background: linear-gradient(180deg, #fff6f7 0%, #ffffff 100%);
+      border-top: 2px solid rgba(225, 29, 72, 0.45);
+    }
+    .clash-col-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11.5px;
+      font-weight: 700;
+      margin-bottom: 7px;
+    }
+    .clash-col.pro .clash-col-head { color: var(--zhihu); }
+    .clash-col.con .clash-col-head { color: var(--rose); }
+    .clash-point {
+      font-size: 12.6px;
+      line-height: 1.58;
+      color: var(--ink-2);
+      padding: 5px 0;
+      border-top: 1px dashed rgba(15, 23, 42, 0.06);
+      cursor: pointer;
+      transition: color 0.14s;
+    }
+    .clash-point:first-of-type { border-top: none; padding-top: 0; }
+    .clash-point:hover { color: var(--ink); }
+    .clash-meta {
+      display: inline-block;
+      margin-left: 5px;
+      font-size: 11px;
+      color: var(--subtle);
+    }
+    .claim-item.clickable { cursor: pointer; }
+    .claim-item.clickable:hover { color: var(--ink); }
+    .ask-claim-row.clickable { cursor: pointer; transition: border-color 0.15s, background 0.15s; }
+    .ask-claim-row.clickable:hover { border-color: var(--zhihu-border); background: #f4f8ff; }
   </style>
 </head>
 <body>
@@ -1801,6 +1906,7 @@
             </button>
           </div>
         </div>
+        <div class="contrast-radar" id="contrastRadar"></div>
         <div class="bars-grid" id="subBarsWrap"></div>
       </div>
     </section>
@@ -1836,7 +1942,10 @@
             <svg class="ic" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
             核心观点全景简并
           </h2>
-          <span class="panel-hint">合并长短同类论点 · 标明成立前提</span>
+          <div class="seg-control" role="tablist">
+            <button type="button" class="seg-btn active" id="btnClaimsClash" role="tab" aria-selected="true">正反交锋</button>
+            <button type="button" class="seg-btn" id="btnClaimsList" role="tab" aria-selected="false">精炼列表</button>
+          </div>
         </div>
         <div class="aspect-list" id="claimsWrap"></div>
         <div class="aspect-more-wrap" id="aspectMoreWrap" style="display:none;">
@@ -1938,6 +2047,8 @@
     let barMode = "role";
     let railMode = "auto";
     let poolFilter = "all";
+    let campFilter = "";
+    let claimsView = "clash";
     let showAllAspects = false;
     let lastData = null;
     let allItemsCache = [];
@@ -2065,6 +2176,7 @@
       focusedRole = "";
       railMode = "auto";
       poolFilter = "all";
+      campFilter = "";
       showAllAspects = false;
       visibleCount = 6;
       document.getElementById("personaInput").value = "";
@@ -2437,6 +2549,11 @@
       else if (selectedDynamicTags.length) chips.push(`动态标签：${selectedDynamicTags.join(" + ")}`);
       else if (pVal) chips.push(`画像词：${pVal}`);
       if (qVal) chips.push(`关键词：${qVal}`);
+      if (campFilter && lastData) {
+        const sp = lastData.stance_spec || {};
+        const cName = campFilter === "pro" ? (sp.pro_short || "支持侧") : campFilter === "con" ? (sp.con_short || "反对侧") : (sp.mid_short || "中立侧");
+        chips.push(`阵营筛选：${cName}`);
+      }
 
       if (!chips.length) {
         bar.classList.remove("show");
@@ -2449,6 +2566,22 @@
         ${chips.map(c => `<span class="focus-chip">${esc(c)}</span>`).join("")}
         <button type="button" class="focus-clear" id="clearFocusInlineBtn">恢复全量全景</button>`;
       document.getElementById("clearFocusInlineBtn").addEventListener("click", clearDynamicTags);
+    }
+
+    function toggleCampFilter(camp) {
+      campFilter = campFilter === camp ? "" : camp;
+      visibleCount = 6;
+      if (lastData) {
+        renderConfrontation(lastData.confrontation);
+        renderActiveFocusBar(
+          document.getElementById("queryInput").value.trim(),
+          document.getElementById("personaInput").value.trim()
+        );
+        renderCards();
+        if (campFilter) {
+          document.getElementById("cardsWrap").scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
+      }
     }
 
     function renderConfrontation(conf) {
@@ -2488,15 +2621,15 @@
           </div>
         </div>
         <div class="spectrum-kpis">
-          <div class="sp-side">
+          <div class="sp-side camp-btn ${campFilter === 'pro' ? 'camp-active-pro' : ''}" data-camp="pro" title="点击筛选证据池只看该阵营">
             <div class="sp-pct pro num">${ov.pro_pct}%</div>
             <div class="sp-sub num"><span class="sp-dot pro"></span>${esc(sp.pro_label)} · ${ov.pro} 条</div>
           </div>
-          <div class="sp-side center">
+          <div class="sp-side center camp-btn ${campFilter === 'mid' ? 'camp-active-mid' : ''}" data-camp="mid" title="点击筛选证据池只看该阵营">
             <div class="sp-pct mid num">${ov.mid_pct}%</div>
             <div class="sp-sub num"><span class="sp-dot mid"></span>${esc(sp.mid_label)} · ${ov.mid} 条</div>
           </div>
-          <div class="sp-side right">
+          <div class="sp-side right camp-btn ${campFilter === 'con' ? 'camp-active-con' : ''}" data-camp="con" title="点击筛选证据池只看该阵营">
             <div class="sp-pct con num">${ov.con_pct}%</div>
             <div class="sp-sub num">${esc(sp.con_label)} · ${ov.con} 条<span class="sp-dot con"></span></div>
           </div>
@@ -2505,6 +2638,32 @@
           <div class="silky-track" style="background:${bg};">${ticks}</div>
         </div>
         ${breakdown ? `<div class="stance-legend">${breakdown}</div>` : ""}`;
+
+      document.getElementById("overallBarWrap").querySelectorAll(".camp-btn").forEach(el => {
+        el.addEventListener("click", () => toggleCampFilter(el.getAttribute("data-camp")));
+      });
+
+      // 群体认知反差雷达条（仅在群体视图且发现 >=12% 显著立场反差时浮现）
+      const radarEl = document.getElementById("contrastRadar");
+      const cr = conf.contrast_radar;
+      if (barMode === "role" && cr && !focusedRole) {
+        radarEl.classList.add("show");
+        radarEl.innerHTML = `
+          <div class="contrast-left">
+            <span class="contrast-badge">认知反差发现</span>
+            <span>在「<b>${esc(cr.metric_label)}</b>」上，<b>${esc(cr.high_role)}</b>（<b class="num">${cr.high_pct}%</b>）比 <b>${esc(cr.low_role)}</b>（<b class="num">${cr.low_pct}%</b>）高出 <span class="contrast-gap num">+${cr.gap}%</span></span>
+          </div>
+          <div class="contrast-actions">
+            <button type="button" class="contrast-chip" data-focus-role="${esc(cr.high_role)}">看${esc(cr.high_role)}</button>
+            <button type="button" class="contrast-chip" data-focus-role="${esc(cr.low_role)}">看${esc(cr.low_role)}</button>
+          </div>`;
+        radarEl.querySelectorAll(".contrast-chip").forEach(btn => {
+          btn.addEventListener("click", () => toggleRoleFocus(btn.getAttribute("data-focus-role")));
+        });
+      } else {
+        radarEl.classList.remove("show");
+        radarEl.innerHTML = "";
+      }
 
       // 同步子栏说明，让用户一眼看懂蓝/灰/红对应宾语
       document.getElementById("subBarSub").textContent =
@@ -2580,6 +2739,7 @@
 
     function clearDynamicTags() {
       focusedRole = "";
+      campFilter = "";
       selectedDynamicTags = [];
       document.getElementById("personaInput").value = "";
       document.getElementById("queryInput").value = "";
@@ -2615,6 +2775,42 @@
       wrap.innerHTML = merged.slice(0, limit).map(g => {
         const tot = Math.max(1, (g.pro || 0) + (g.mid || 0) + (g.con || 0));
         const mbg = buildSilkyGradient((g.pro || 0) / tot * 100, (g.mid || 0) / tot * 100, (g.con || 0) / tot * 100);
+        const proList = g.pro_claims || [];
+        const conList = g.con_claims || [];
+        const useClash = claimsView === "clash" && proList.length > 0 && conList.length > 0;
+        const sp = (lastData && lastData.stance_spec) || {};
+        const proHead = sp.pro_short ? `「${sp.pro_short}」阵营` : "支持阵营";
+        const conHead = sp.con_short ? `「${sp.con_short}」阵营` : "反对阵营";
+
+        let bodyHtml = "";
+        if (useClash) {
+          bodyHtml = `
+            <div class="clash-grid">
+              <div class="clash-col pro">
+                <div class="clash-col-head"><span>${esc(proHead)}</span><span class="num">${g.pro || 0} 条</span></div>
+                ${proList.slice(0, 2).map(c => `
+                  <div class="clash-point" data-sid="${esc(c.sample_id || '')}">
+                    ${esc(c.claim)}<span class="clash-meta">${esc(c.role || c.author)}</span>
+                  </div>`).join("")}
+              </div>
+              <div class="clash-col con">
+                <div class="clash-col-head"><span>${esc(conHead)}</span><span class="num">${g.con || 0} 条</span></div>
+                ${conList.slice(0, 2).map(c => `
+                  <div class="clash-point" data-sid="${esc(c.sample_id || '')}">
+                    ${esc(c.claim)}<span class="clash-meta">${esc(c.role || c.author)}</span>
+                  </div>`).join("")}
+              </div>
+            </div>`;
+        } else {
+          bodyHtml = `
+            <div class="claim-items">
+              ${g.claims.slice(0, 3).map(c => {
+                const cls = c.stance_bucket === "pro" ? "pos" : c.stance_bucket === "con" ? "neg" : "";
+                return `<div class="claim-item ${cls} ${c.sample_id ? 'clickable' : ''}" data-sid="${esc(c.sample_id || '')}">${esc(c.claim)}<a class="claim-author" href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.author || "知乎匿名答主")} ↗</a></div>`;
+              }).join("")}
+            </div>`;
+        }
+
         return `
           <div class="aspect-card">
             <div class="aspect-top">
@@ -2629,14 +2825,18 @@
                 <span class="cond-badge">成立前提</span>
                 <span>${esc(g.conditions.slice(0, 3).join(" · "))}</span>
               </div>` : ""}
-            <div class="claim-items">
-              ${g.claims.slice(0, 3).map(c => {
-                const cls = c.polarity === "正面" ? "pos" : c.polarity === "负面" ? "neg" : "";
-                return `<div class="claim-item ${cls}">${esc(c.claim)}<a class="claim-author" href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.author || "知乎匿名答主")} ↗</a></div>`;
-              }).join("")}
-            </div>
+            ${bodyHtml}
           </div>`;
       }).join("");
+
+      wrap.querySelectorAll("[data-sid]").forEach(el => {
+        const sid = el.getAttribute("data-sid");
+        if (!sid) return;
+        el.addEventListener("click", (e) => {
+          if (e.target.closest("a")) return;
+          openDrawer(sid);
+        });
+      });
 
       if (merged.length > 4) {
         moreWrap.style.display = "block";
@@ -2726,10 +2926,12 @@
     }
 
     function getFilteredPoolItems() {
-      if (poolFilter === "deep") return allItemsCache.filter(it => (it.content_analysis.info_density || 0) >= 4);
-      if (poolFilter === "short") return allItemsCache.filter(it => (it.text_len || 0) < 350);
-      if (poolFilter === "comment") return allItemsCache.filter(it => it.comment_crosscheck && it.comment_crosscheck.comment_delta && it.comment_crosscheck.comment_delta.length > 0);
-      return allItemsCache;
+      let arr = allItemsCache;
+      if (campFilter) arr = arr.filter(it => it.stance_bucket === campFilter);
+      if (poolFilter === "deep") return arr.filter(it => (it.content_analysis.info_density || 0) >= 4);
+      if (poolFilter === "short") return arr.filter(it => (it.text_len || 0) < 350);
+      if (poolFilter === "comment") return arr.filter(it => it.comment_crosscheck && it.comment_crosscheck.comment_delta && it.comment_crosscheck.comment_delta.length > 0);
+      return arr;
     }
 
     function renderCards() {
@@ -2896,7 +3098,7 @@
           const bk = c.stance_bucket || (c.stance.includes("支持") ? "pro" : c.stance.includes("反对") ? "con" : "mid");
           const stCls = bk === "pro" ? "pro" : bk === "con" ? "con" : "";
           return `
-            <div class="ask-claim-row">
+            <div class="ask-claim-row ${c.sample_id ? 'clickable' : ''}" data-sid="${esc(c.sample_id || '')}">
               <span class="ask-idx num">${c.index}</span>
               <div class="ask-claim-main">
                 <div class="ask-claim-top">
@@ -2940,6 +3142,10 @@
 
       document.getElementById("closeAskAnsBtn").addEventListener("click", () => {
         box.style.display = "none";
+      });
+      box.querySelectorAll(".ask-claim-row[data-sid]").forEach(row => {
+        const sid = row.getAttribute("data-sid");
+        if (sid) row.addEventListener("click", () => openDrawer(sid));
       });
     }
 
@@ -3000,6 +3206,19 @@
     document.getElementById("btnViewLen").addEventListener("click", () => switchBarMode("length"));
     document.getElementById("btnRailAlerts").addEventListener("click", () => switchRailMode("alerts"));
     document.getElementById("btnRailPulses").addEventListener("click", () => switchRailMode("pulses"));
+
+    function switchClaimsView(mode) {
+      claimsView = mode;
+      const bClash = document.getElementById("btnClaimsClash");
+      const bList = document.getElementById("btnClaimsList");
+      bClash.classList.toggle("active", mode === "clash");
+      bList.classList.toggle("active", mode === "list");
+      bClash.setAttribute("aria-selected", String(mode === "clash"));
+      bList.setAttribute("aria-selected", String(mode === "list"));
+      if (lastData) renderClaims(lastData.merged_claims || []);
+    }
+    document.getElementById("btnClaimsClash").addEventListener("click", () => switchClaimsView("clash"));
+    document.getElementById("btnClaimsList").addEventListener("click", () => switchClaimsView("list"));
 
     document.getElementById("askSubmitBtn").addEventListener("click", () => askPersona());
     document.getElementById("askInput").addEventListener("keydown", (e) => {

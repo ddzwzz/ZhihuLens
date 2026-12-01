@@ -66,12 +66,19 @@ def main():
             merged[sid] = {"raw": obj["raw"], "tags": obj["tags"], "source": "gold"}
 
     # 2. 再扫描看山工作台产出的 data/labeled/*.jsonl（严格跳过 eval_chunk_* 防止评测集泄露）
+    #    注意：*student*.jsonl 为学生模型推理产物，仅并入 Demo 展示用的 merged_annotated.jsonl，绝不混入 Teacher SFT 训练集！
     labeled_dir = Path(args.labeled_dir)
+    chunks_dir = Path("data/chunks")
     labeled_files = [
         p for p in (sorted(labeled_dir.glob("*.jsonl")) if labeled_dir.exists() else [])
         if not p.name.startswith("eval_chunk_")
     ]
+    alignment_warnings = []
+    student_skipped = 0
+
     for lf in labeled_files:
+        is_student = "student" in lf.name.lower()
+        file_sids = []
         for lineno, line in enumerate(lf.open(encoding="utf-8"), 1):
             if not line.strip():
                 continue
@@ -84,17 +91,40 @@ def main():
                 if sid not in raw_map:
                     raise ValueError(f"sample_id {sid} not found in raw pool")
                 validate_annotation(tags, schema, sid)
+                file_sids.append(sid)
                 if sid not in merged:
-                    merged[sid] = {"raw": raw_map[sid], "tags": tags, "source": lf.name}
+                    merged[sid] = {
+                        "raw": raw_map[sid],
+                        "tags": tags,
+                        "source": lf.name,
+                        "is_student": is_student,
+                    }
             except Exception as e:
-                errors.append({"file": lf.name, "line": lineno, "error": str(e), "raw_line": line[:200]})
+                if is_student:
+                    student_skipped += 1
+                else:
+                    errors.append({"file": lf.name, "line": lineno, "error": str(e), "raw_line": line[:200]})
 
-    # 3. 写出全量合并标注 & ChatML SFT 训练集（排除 eval_ids）
+        # 硬校验：若存在同名输入分片，校验行数相等且 sample_id 严格同序
+        chunk_file = chunks_dir / lf.name
+        if not is_student and chunk_file.exists():
+            chunk_sids = [
+                json.loads(l)["sample_id"]
+                for l in chunk_file.open(encoding="utf-8")
+                if l.strip()
+            ]
+            if file_sids != chunk_sids:
+                alignment_warnings.append(
+                    f"{lf.name}: labeled={len(file_sids)} vs chunk={len(chunk_sids)} (id sequence mismatch)"
+                )
+
+    # 3. 写出全量合并标注 & ChatML SFT 训练集（严格排除 eval_ids 与 student 推理产物）
     out_ann = Path(args.out_annotated)
     out_sft = Path(args.out_sft)
     out_ann.parent.mkdir(parents=True, exist_ok=True)
 
     sft_rows = []
+    student_in_merged = 0
     domain_dist = Counter()
     role_dist = Counter()
     comment_dist = Counter()
@@ -102,6 +132,9 @@ def main():
     with out_ann.open("w", encoding="utf-8") as f_ann:
         for sid, item in merged.items():
             f_ann.write(json.dumps({"raw": item["raw"], "tags": item["tags"]}, ensure_ascii=False) + "\n")
+            if item.get("is_student"):
+                student_in_merged += 1
+                continue
             if sid in eval_ids:
                 continue
             domain_dist[item["raw"]["domain"]] += 1
@@ -121,17 +154,25 @@ def main():
         for row in sft_rows:
             f_sft.write(json.dumps(row, ensure_ascii=False) + "\n")
 
+    retry_path = Path(args.out_retry)
     if errors:
-        Path(args.out_retry).write_text(
+        retry_path.write_text(
             "\n".join(json.dumps(e, ensure_ascii=False) for e in errors) + "\n",
             encoding="utf-8",
         )
+    elif retry_path.exists():
+        retry_path.unlink()
 
     print(f"=== 质检合并报告 ===")
     print(f"扫描标注文件数: {len(labeled_files)}")
-    print(f"合并有效标注数: {len(merged)} (其中排除评测集 {len(merged) - len(sft_rows)} 条)")
-    print(f"最终 SFT 训练集: {len(sft_rows)} 条 -> {out_sft}")
-    print(f"质检失败条数:   {len(errors)}" + (f" (详情见 {args.out_retry})" if errors else ""))
+    print(f"合并有效标注数: {len(merged)} (排除评测集 {len(merged) - len(sft_rows) - student_in_merged} 条，排除学生推理产物 {student_in_merged} 条)")
+    print(f"最终纯净 Teacher SFT 训练集: {len(sft_rows)} 条 -> {out_sft}")
+    print(f"Teacher 质检失败条数: {len(errors)}" + (f" (详情见 {args.out_retry})" if errors else ""))
+    if student_skipped:
+        print(f"学生产物跳过条数(不计入 Teacher 失败): {student_skipped}")
+    print(f"分片同序硬校验告警: {len(alignment_warnings)}")
+    for w in alignment_warnings:
+        print(f"  [WARN] {w}")
     print(f"\n领域分布: {dict(domain_dist)}")
     print(f"角色分布: {dict(role_dist)}")
     print(f"评论信号: {dict(comment_dist)}")
