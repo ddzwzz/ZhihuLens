@@ -40,6 +40,11 @@ class Handler(BaseHTTPRequestHandler):
             self._send_json(engine.get_meta())
             return
 
+        if parsed.path == "/api/answer":
+            qs = urllib.parse.parse_qs(parsed.query)
+            self._send_json(engine.get_answer_detail(qs.get("id", [""])[0]))
+            return
+
         if parsed.path == "/api/analyze":
             qs = urllib.parse.parse_qs(parsed.query)
             def qstr(k, d=""): return qs.get(k, [d])[0]

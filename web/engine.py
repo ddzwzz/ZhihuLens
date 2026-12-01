@@ -124,6 +124,44 @@ def clean_author(raw: dict) -> str:
     return name if name else "知乎匿名答主"
 
 
+# 标注来源如实披露：仅「后悔买电车」单题由微调后的学生模型推理标注，其余为 Teacher 大模型标注
+STUDENT_LABELED_DOMAINS: dict[str, str] = {
+    "单题全景·后悔买电车": "Qwen3-8B LoRA v0.2 学生模型标注",
+}
+
+
+def get_answer_detail(sample_id: str) -> dict:
+    """详情抽屉：按需返回单条回答的完整原文、精选评论与全部正交标签。"""
+    for row in load_dataset():
+        raw = row["raw"]
+        if raw.get("sample_id") != sample_id:
+            continue
+        tags = row["tags"]
+        eff = resolve_canonical_stance(row)
+        spec = get_stance_spec(raw.get("domain", ""))
+        bucket = "pro" if eff in ("明确支持/推荐", "有条件支持") else ("con" if eff in ("明确反对/劝退", "有条件反对/慎选") else "mid")
+        return {
+            "sample_id": sample_id,
+            "domain": raw.get("domain", ""),
+            "title": raw.get("title", ""),
+            "url": raw.get("url", ""),
+            "author_name": clean_author(raw),
+            "author_headline": raw.get("author_headline", ""),
+            "author_badge_text": raw.get("author_badge_text", ""),
+            "vote_up_count": raw.get("vote_up_count", 0),
+            "comment_count": raw.get("comment_count", 0),
+            "create_date": raw.get("create_date", ""),
+            "content_text": raw.get("content_text", ""),
+            "top_comments": raw.get("top_comments") or [],
+            "display_stance": spec.get("stance_names", {}).get(eff, eff),
+            "stance_bucket": bucket,
+            "stance_target": spec.get("target", ""),
+            "is_pure_emotion": is_pure_emotion(row),
+            "tags": tags,
+        }
+    return {"error": "not_found", "sample_id": sample_id}
+
+
 def is_pure_emotion(row: dict) -> bool:
     """纯情绪输出：高情绪(>=4)且低信息干货(<=2)——适合在阅读区折叠，但完整保留于统计中。"""
     ca = row["tags"]["content_analysis"]
@@ -424,6 +462,7 @@ def get_meta() -> dict:
             "count": v,
             "is_single": is_single,
             "question_title": top_title,
+            "label_source": STUDENT_LABELED_DOMAINS.get(k, "Teacher 大模型标注"),
             "topics": topics_by_domain[k],
         })
 
@@ -898,7 +937,7 @@ def analyze_data(
         "matrix": matrix,
         "merged_claims": merged_claims,
         "comment_alerts": comment_alerts[:12],
-        "items": cards[:50],
+        "items": cards[:300],
         "filtered_preview": filtered_preview,
     }
 

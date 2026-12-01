@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ZhihuLens · 知乎认知透视镜</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%230066ff'/%3E%3Ccircle cx='14.5' cy='14.5' r='7' fill='none' stroke='white' stroke-width='2.4'/%3E%3Ccircle cx='14.5' cy='14.5' r='2.6' fill='white'/%3E%3Cpath d='M20 20l5 5' stroke='white' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E" />
   <style>
     :root {
       /* 瓷白蓝调编辑部美学色板 */
@@ -1468,6 +1469,173 @@
       color: var(--subtle);
     }
     .site-footer strong { color: var(--muted); font-weight: 600; }
+
+    /* ========== 编辑部速读 ========== */
+    .digest {
+      margin: -4px 0 20px;
+      padding: 14px 18px;
+      border-radius: 14px;
+      background: linear-gradient(90deg, rgba(0, 102, 255, 0.055) 0%, rgba(0, 102, 255, 0.015) 70%, transparent 100%);
+      border-left: 3px solid var(--zhihu);
+    }
+    .digest-lead {
+      font-size: 15px;
+      line-height: 1.7;
+      color: var(--ink);
+      margin: 0 0 8px;
+    }
+    .digest-lead b.c-pro { color: var(--zhihu); }
+    .digest-lead b.c-con { color: var(--rose); }
+    .digest-lead b.c-mid { color: var(--ink-2); }
+    .digest-facts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 22px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    .digest-facts span b { color: var(--ink-2); font-weight: 600; }
+    .digest-kicker {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: var(--zhihu);
+      margin-right: 8px;
+    }
+
+    /* ========== 加载态（避免切换话题时数据闪烁） ========== */
+    main.is-loading .hero-card,
+    main.is-loading .ask-card,
+    main.is-loading .insight-grid,
+    main.is-loading .facets-card,
+    main.is-loading .panel {
+      opacity: 0.5;
+      transition: opacity 0.18s var(--ease);
+      pointer-events: none;
+    }
+    .hero-card, .ask-card, .insight-grid, .facets-card, .panel { transition: opacity 0.25s var(--ease); }
+    .top-progress {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 2px;
+      width: 0;
+      background: linear-gradient(90deg, #0066ff, #60a5fa);
+      z-index: 200;
+      opacity: 0;
+      transition: width 0.4s var(--ease), opacity 0.3s;
+    }
+    .top-progress.run { width: 72%; opacity: 1; }
+    .top-progress.done { width: 100%; opacity: 0; }
+
+    /* 证据卡可点击查看详情 */
+    .ans-card { cursor: pointer; }
+    .ans-open-hint {
+      font-size: 11.5px;
+      color: var(--subtle);
+      opacity: 0;
+      transition: opacity 0.16s;
+    }
+    .ans-card:hover .ans-open-hint { opacity: 1; }
+
+    /* ========== 回答详情侧抽屉 ========== */
+    .drawer-mask {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.28);
+      backdrop-filter: blur(2px);
+      z-index: 150;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s var(--ease);
+    }
+    .drawer-mask.open { opacity: 1; pointer-events: auto; }
+    .drawer {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: min(560px, 100vw);
+      background: #fff;
+      z-index: 160;
+      box-shadow: -18px 0 48px -12px rgba(15, 23, 42, 0.22);
+      transform: translateX(104%);
+      transition: transform 0.3s var(--ease);
+      display: flex;
+      flex-direction: column;
+    }
+    .drawer.open { transform: translateX(0); }
+    .drawer-head {
+      padding: 18px 22px 14px;
+      border-bottom: 1px solid var(--hairline);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .drawer-title { font-size: 15.5px; font-weight: 700; color: var(--ink); line-height: 1.45; margin: 0 0 4px; }
+    .drawer-sub { font-size: 12px; color: var(--muted); }
+    .drawer-body { flex: 1; overflow-y: auto; padding: 18px 22px 28px; }
+    .drawer-section { margin-bottom: 20px; }
+    .drawer-label {
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--subtle);
+      margin-bottom: 8px;
+    }
+    .drawer-text {
+      font-size: 14px;
+      line-height: 1.85;
+      color: var(--ink-2);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .drawer-text.clamped { max-height: 360px; overflow: hidden; position: relative; }
+    .drawer-text.clamped::after {
+      content: "";
+      position: absolute;
+      left: 0; right: 0; bottom: 0;
+      height: 60px;
+      background: linear-gradient(180deg, rgba(255,255,255,0), #fff);
+    }
+    .tag-grid {
+      display: grid;
+      grid-template-columns: 96px 1fr;
+      gap: 7px 12px;
+      font-size: 12.5px;
+    }
+    .tag-grid dt { color: var(--muted); }
+    .tag-grid dd { margin: 0; color: var(--ink); font-weight: 500; }
+    .drawer-comment {
+      font-size: 13px;
+      color: var(--ink-2);
+      padding: 9px 12px;
+      border-radius: 10px;
+      background: var(--surface-soft);
+      border: 1px solid var(--hairline);
+      margin-bottom: 7px;
+    }
+    .drawer-foot {
+      padding: 12px 22px;
+      border-top: 1px solid var(--hairline);
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .kbd {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      border: 1px solid var(--hairline-strong);
+      border-bottom-width: 2px;
+      border-radius: 5px;
+      padding: 0 5px;
+      margin-left: 6px;
+      background: #fff;
+    }
   </style>
 </head>
 <body>
@@ -1564,7 +1732,7 @@
       <div class="hero-top-meta">
         <div class="meta-left">
           <span class="scope-pill"><span class="scope-dot"></span><span id="heroBadge">单问题全量透视</span></span>
-          <span class="engine-pill">Qwen3-8B 正交解构</span>
+          <span class="engine-pill" id="labelSourcePill" title="该话题结构化标签的生成来源">Teacher 大模型标注</span>
         </div>
         <a class="source-link" id="heroSourceLink" href="#" target="_blank" rel="noopener" style="display:none;">
           <span>查看知乎原问题</span>
@@ -1573,6 +1741,9 @@
       </div>
 
       <h1 class="hero-title" id="heroTitle">正在加载知乎问题全景...</h1>
+
+      <!-- 编辑部速读：一句话结论 + 最大分歧 -->
+      <div class="digest" id="digestBox" style="display:none;"></div>
 
       <!-- 动态聚焦状态条 -->
       <div class="active-focus-bar" id="activeFocusBar"></div>
@@ -1646,6 +1817,7 @@
       <div class="ask-input-wrap">
         <svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
         <input id="askInput" type="text" placeholder="试试追问某一类人：例如「专业人士怎么看？」「一线亲历者的前提条件是什么？」" />
+        <span class="kbd" title="按 / 快速聚焦">/</span>
         <button type="button" class="btn-send" id="askSubmitBtn">
           <span>定向综合</span>
           <svg class="ic" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
@@ -1731,9 +1903,31 @@
 
     <footer class="site-footer">
       <div><strong>ZhihuLens · 知乎认知透视镜</strong> — 让一个知乎问题下的所有长短回答与评论区交锋一览无余</div>
-      <div>知乎开放平台官方 API × Qwen3-8B 正交解构模型</div>
+      <div>知乎开放平台官方 API × 正交结构化标注</div>
     </footer>
   </main>
+
+  <!-- 顶部细进度条 -->
+  <div class="top-progress" id="topProgress"></div>
+
+  <!-- 回答详情侧抽屉 -->
+  <div class="drawer-mask" id="drawerMask"></div>
+  <aside class="drawer" id="answerDrawer" aria-hidden="true">
+    <div class="drawer-head">
+      <div style="min-width:0;">
+        <div class="drawer-title" id="drawerTitle">回答详情</div>
+        <div class="drawer-sub" id="drawerSub"></div>
+      </div>
+      <button type="button" class="btn-close-ans" id="drawerCloseBtn" title="关闭 (Esc)">
+        <svg class="ic" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="drawer-body" id="drawerBody"></div>
+    <div class="drawer-foot">
+      <button type="button" class="btn" id="drawerLocateBtn">在证据池中定位</button>
+      <a class="btn" id="drawerSourceLink" href="#" target="_blank" rel="noopener" style="text-decoration:none;color:var(--zhihu);">去知乎看原文 ↗</a>
+    </div>
+  </aside>
 
   <script>
     let currentDomain = "";
@@ -1817,8 +2011,9 @@
       const itemHtml = (d, isAll = false) => {
         const name = isAll ? "全部" : d.name;
         const sel = currentDomain === name ? "selected" : "";
-        const label = isAll ? "全库多领域总览" : d.name;
-        const sub = isAll ? `跨 ${domainsMeta.length} 个话题与领域的全量透视库` : (d.is_single ? d.question_title : (d.topics || []).slice(0, 2).join(" · "));
+        // 单题以「问题本身」作为主标题，内部 domain 名退为副标题
+        const label = isAll ? "全库多领域总览" : (d.is_single ? d.question_title : d.name);
+        const sub = isAll ? `跨 ${domainsMeta.length} 个话题与领域的全量透视库` : (d.is_single ? `${d.name.split("·").pop()} · ${d.label_source || ""}` : (d.topics || []).slice(0, 2).join(" · "));
         const cnt = isAll ? totalSamplesMeta : d.count;
         return `
           <button type="button" class="pop-item ${sel}" data-topic="${esc(name)}" role="option" aria-selected="${sel ? 'true' : 'false'}">
@@ -1860,7 +2055,7 @@
       const isSingle = dm ? dm.is_single : false;
       const dot = document.getElementById("topicDot");
       dot.classList.toggle("domain", !isSingle);
-      document.getElementById("topicTriggerLabel").textContent = isAll ? "全库多领域总览" : currentDomain;
+      document.getElementById("topicTriggerLabel").textContent = isAll ? "全库多领域总览" : (isSingle && dm.question_title ? dm.question_title : currentDomain);
       document.getElementById("topicTriggerCount").textContent = `${isAll ? totalSamplesMeta : (dm ? dm.count : 0)} 条`;
     }
 
@@ -1879,7 +2074,15 @@
       syncPoolFilterUI();
       updateTopicTrigger();
       renderTopicPopover();
+      syncUrlState();
       analyze();
+    }
+
+    /* URL 深链：?topic=xxx，便于分享与路演直达 */
+    function syncUrlState() {
+      const url = new URL(window.location.href);
+      url.searchParams.set("topic", currentDomain);
+      window.history.replaceState(null, "", url.toString());
     }
 
     /* ========== 纯净去噪与筛选控制 ========== */
@@ -1956,13 +2159,33 @@
       const meta = await res.json();
       domainsMeta = meta.domains || [];
       totalSamplesMeta = meta.total_samples || 0;
-      currentDomain = domainsMeta.length ? domainsMeta[0].name : "全部";
+      const urlTopic = new URL(window.location.href).searchParams.get("topic");
+      const valid = urlTopic && (urlTopic === "全部" || domainsMeta.some(d => d.name === urlTopic));
+      currentDomain = valid ? urlTopic : (domainsMeta.length ? domainsMeta[0].name : "全部");
       updateTopicTrigger();
       renderTopicPopover();
       analyze();
     }
 
+    let analyzeSeq = 0;
+    function setLoading(on) {
+      const main = document.querySelector("main");
+      const bar = document.getElementById("topProgress");
+      if (on) {
+        main.classList.add("is-loading");
+        bar.classList.remove("done");
+        void bar.offsetWidth;
+        bar.classList.add("run");
+      } else {
+        main.classList.remove("is-loading");
+        bar.classList.add("done");
+        setTimeout(() => { bar.classList.remove("run", "done"); }, 380);
+      }
+    }
+
     async function analyze() {
+      const seq = ++analyzeSeq;
+      setLoading(true);
       const qVal = document.getElementById("queryInput").value.trim();
       const pVal = document.getElementById("personaInput").value.trim();
       const params = new URLSearchParams({
@@ -1976,13 +2199,23 @@
         min_density: document.getElementById("denSlider").value,
         only_comment_signal: document.getElementById("chkComment").checked,
       });
-      const res = await fetch("/api/analyze?" + params.toString());
-      const data = await res.json();
+      let data;
+      try {
+        const res = await fetch("/api/analyze?" + params.toString());
+        data = await res.json();
+      } catch (e) {
+        if (seq === analyzeSeq) setLoading(false);
+        return;
+      }
+      // 竞态保护：只渲染最后一次请求的结果
+      if (seq !== analyzeSeq) return;
+      setLoading(false);
       lastData = data;
 
       // 问题标题与原问题链接
       const dm = domainsMeta.find(d => d.name === currentDomain);
       const isSingle = dm ? dm.is_single : false;
+      document.getElementById("labelSourcePill").textContent = dm && dm.label_source ? dm.label_source : "Teacher 大模型标注";
       const heroTitle = (isSingle && dm && dm.question_title)
         ? dm.question_title
         : (currentDomain === "全部" ? "知乎多领域全库观点全景透视" : `${currentDomain} · 知乎多元观点全景透视`);
@@ -2051,6 +2284,7 @@
       }
 
       renderConfrontation(data.confrontation);
+      renderDigest(data);
       renderQuickAsks(data.quick_questions || []);
       renderClaims(data.merged_claims || []);
       renderRail(data.comment_alerts || [], data.voice_pulses || []);
@@ -2059,6 +2293,141 @@
       visibleCount = 6;
       renderCards();
       renderNoiseDrawer(data.filtered_preview || [], ns.filtered_total || 0, foldedN);
+    }
+
+    /* 编辑部速读：一句话结论 + 群体间最大分歧（全部由统计层数据计算，非生成） */
+    function renderDigest(data) {
+      const box = document.getElementById("digestBox");
+      const conf = data.confrontation || {};
+      const ov = conf.overall || {};
+      const sp = conf.stance_spec || {};
+      if (!ov.total) { box.style.display = "none"; return; }
+
+      const sides = [
+        { k: "pro", pct: ov.pro_pct, label: sp.pro_label || "支持" },
+        { k: "mid", pct: ov.mid_pct, label: sp.mid_label || "中立" },
+        { k: "con", pct: ov.con_pct, label: sp.con_label || "反对" },
+      ].sort((a, b) => b.pct - a.pct);
+      const lead = `<span class="digest-kicker">速读</span>围绕「${esc(sp.target || "该问题")}」的 <b class="num">${ov.total}</b> 条回答中，`
+        + `<b class="c-${sides[0].k} num">${sides[0].pct}%</b> ${esc(sides[0].label)}，`
+        + `<b class="c-${sides[1].k} num">${sides[1].pct}%</b> ${esc(sides[1].label)}，`
+        + `<b class="c-${sides[2].k} num">${sides[2].pct}%</b> ${esc(sides[2].label)}。`;
+
+      // 最大分歧：样本量 ≥3 的群体中，pro 占比最高 vs 最低
+      const roles = (conf.by_role || []).filter(r => r.total >= 3 && r.label !== "身份不明");
+      let divergence = "";
+      if (roles.length >= 2) {
+        const sorted = [...roles].sort((a, b) => b.pro_pct - a.pro_pct);
+        const hi = sorted[0], lo = sorted[sorted.length - 1];
+        if (hi.pro_pct - lo.pro_pct >= 15) {
+          divergence = `<span>最大分歧：<b>${esc(hi.label)}</b> ${hi.pro_pct}% vs <b>${esc(lo.label)}</b> ${lo.pro_pct}%（${esc(sp.pro_short || "支持")}占比）</span>`;
+        }
+      }
+      const td = data.topic_digest || {};
+      const strip = s => (s || "").split("：").slice(1).join("：");
+      const hasCommentAlerts = (data.comment_alerts || []).length > 0;
+      const facts = [
+        divergence,
+        td.core_focus ? `<span>高频切面：<b>${esc(strip(td.core_focus))}</b></span>` : "",
+        hasCommentAlerts && td.comment_pulse ? `<span>评论区：<b>${esc(strip(td.comment_pulse))}</b></span>` : "",
+      ].filter(Boolean).join("");
+
+      box.innerHTML = `<p class="digest-lead">${lead}</p>${facts ? `<div class="digest-facts num">${facts}</div>` : ""}`;
+      box.style.display = "block";
+    }
+
+    /* ========== 回答详情抽屉 ========== */
+    let drawerSid = "";
+    async function openDrawer(sid) {
+      drawerSid = sid;
+      const drawer = document.getElementById("answerDrawer");
+      const body = document.getElementById("drawerBody");
+      document.getElementById("drawerTitle").textContent = "加载中…";
+      document.getElementById("drawerSub").textContent = "";
+      body.innerHTML = "";
+      drawer.classList.add("open");
+      drawer.setAttribute("aria-hidden", "false");
+      document.getElementById("drawerMask").classList.add("open");
+
+      const res = await fetch("/api/answer?id=" + encodeURIComponent(sid));
+      const d = await res.json();
+      if (sid !== drawerSid) return;
+      if (d.error) { body.innerHTML = `<p style="color:var(--muted)">未找到该回答。</p>`; return; }
+
+      const t = d.tags || {};
+      const ap = t.author_profile || {};
+      const ca = t.content_analysis || {};
+      const cc = t.comment_crosscheck || {};
+      const pqi = t.persona_query_index || {};
+      const stCls = d.stance_bucket === "pro" ? "pro" : d.stance_bucket === "con" ? "con" : "";
+
+      document.getElementById("drawerTitle").textContent = pqi.persona_label || d.author_name;
+      document.getElementById("drawerSub").innerHTML =
+        `${esc(d.author_name)}${d.author_headline ? " · " + esc(d.author_headline) : ""}${d.create_date ? " · " + esc(d.create_date) : ""}`;
+      document.getElementById("drawerSourceLink").href = d.url || "#";
+
+      const text = d.content_text || "";
+      const longText = text.length > 600;
+      const claims = (ca.atomic_claims || []).map(c => {
+        const cls = c.polarity === "正面" ? "pos" : c.polarity === "负面" ? "neg" : "";
+        return `<div class="claim-item ${cls}" style="margin-bottom:6px;"><b style="color:var(--ink);font-weight:600;">${esc(c.aspect)}</b>：${esc(c.claim)}</div>`;
+      }).join("");
+      const comments = (d.top_comments || []).map(c => `<div class="drawer-comment">${esc(typeof c === "string" ? c : (c.content || JSON.stringify(c)))}</div>`).join("");
+      const deltas = (cc.comment_delta || []).map(x => `<li>${esc(x)}</li>`).join("");
+      const facets = (ap.topic_facets || []).map(f => `${esc(f.axis)}：${esc(f.value)}`).join(" · ");
+
+      body.innerHTML = `
+        <div class="drawer-section" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+          <span class="stance-pill ${stCls}">${esc(d.display_stance)}</span>
+          <span class="len-chip">针对「${esc(d.stance_target)}」</span>
+          ${d.is_pure_emotion ? `<span class="bias-chip" style="background:var(--amber-soft);color:var(--amber);">纯情绪 · 已计入统计</span>` : ""}
+          <span class="len-chip num">${text.length} 字</span>
+        </div>
+        <div class="drawer-section">
+          <div class="drawer-label">一句话摘要</div>
+          <div style="font-size:14px;color:var(--ink);font-weight:500;">${esc(ca.one_line_summary)}</div>
+          ${(ca.conditions || []).length ? `<div class="ans-cond-line" style="margin-top:8px;"><b>成立前提：</b>${esc(ca.conditions.join(" · "))}</div>` : ""}
+        </div>
+        ${claims ? `<div class="drawer-section"><div class="drawer-label">原子论点</div>${claims}</div>` : ""}
+        <div class="drawer-section">
+          <div class="drawer-label">原文</div>
+          <div class="drawer-text ${longText ? "clamped" : ""}" id="drawerText">${esc(text) || "（原文为空）"}</div>
+          ${longText ? `<button type="button" class="btn" id="drawerExpandBtn" style="margin-top:10px;">展开全文</button>` : ""}
+        </div>
+        ${(deltas || comments) ? `
+          <div class="drawer-section">
+            <div class="drawer-label">评论区交叉核查 · ${esc(cc.comment_signal || "")}</div>
+            ${deltas ? `<div class="ask-delta-callout" style="margin:0 0 8px;"><ul>${deltas}</ul></div>` : ""}
+            ${comments}
+          </div>` : ""}
+        <div class="drawer-section">
+          <div class="drawer-label">正交画像标签</div>
+          <dl class="tag-grid">
+            <dt>参与角色</dt><dd>${esc(ap.role_type)}</dd>
+            <dt>背景相关</dt><dd>${esc(ap.domain_fit)}</dd>
+            <dt>利益动机</dt><dd>${esc(ap.interest_bias)}</dd>
+            <dt>经验深度</dt><dd>${esc(ap.experience_depth)}</dd>
+            <dt>论据类型</dt><dd>${esc(Array.isArray(ca.evidence_type) ? ca.evidence_type.join(" / ") : ca.evidence_type)}</dd>
+            <dt>真实度</dt><dd>${esc(ca.content_authenticity)}</dd>
+            <dt>干货 / 情绪</dt><dd class="num">${ca.info_density}/5 · ${ca.emotion_level}/5</dd>
+            ${facets ? `<dt>话题切片</dt><dd>${facets}</dd>` : ""}
+            ${ap.persona_evidence ? `<dt>画像依据</dt><dd style="color:var(--muted);font-weight:400;">${esc(ap.persona_evidence)}</dd>` : ""}
+          </dl>
+        </div>`;
+
+      const exp = document.getElementById("drawerExpandBtn");
+      if (exp) exp.addEventListener("click", () => {
+        document.getElementById("drawerText").classList.remove("clamped");
+        exp.remove();
+      });
+    }
+
+    function closeDrawer() {
+      drawerSid = "";
+      const drawer = document.getElementById("answerDrawer");
+      drawer.classList.remove("open");
+      drawer.setAttribute("aria-hidden", "true");
+      document.getElementById("drawerMask").classList.remove("open");
     }
 
     function renderActiveFocusBar(qVal, pVal) {
@@ -2329,7 +2698,7 @@
       }
 
       wrap.querySelectorAll(".rail-card[data-jump]").forEach(el => {
-        el.addEventListener("click", () => jumpToCard(el.getAttribute("data-jump")));
+        el.addEventListener("click", () => openDrawer(el.getAttribute("data-jump")));
       });
     }
 
@@ -2396,7 +2765,7 @@
           : ` · 全量收录`;
 
         return `
-          <article class="ans-card" id="card-${esc(it.sample_id)}">
+          <article class="ans-card" id="card-${esc(it.sample_id)}" data-sid="${esc(it.sample_id)}">
             <div class="ans-head">
               <div class="ans-identity">
                 <span class="role-avatar ${av.cls}" title="${esc(ap.role_type)}">${av.ch}</span>
@@ -2426,10 +2795,20 @@
 
             <div class="ans-foot">
               <span class="num">${esc(it.author_name || "知乎匿名答主")}${statsStr}</span>
-              <a href="${esc(it.url)}" target="_blank" rel="noopener">知乎原文 ↗</a>
+              <span style="display:inline-flex;align-items:center;gap:10px;">
+                <span class="ans-open-hint">看全文</span>
+                <a href="${esc(it.url)}" target="_blank" rel="noopener">知乎原文 ↗</a>
+              </span>
             </div>
           </article>`;
       }).join("");
+
+      wrap.querySelectorAll(".ans-card[data-sid]").forEach(card => {
+        card.addEventListener("click", (e) => {
+          if (e.target.closest("a")) return;
+          openDrawer(card.getAttribute("data-sid"));
+        });
+      });
 
       if (items.length > visibleCount) {
         moreWrap.style.display = "block";
@@ -2458,7 +2837,7 @@
         : `已折叠/筛除 ${total} 条回答（其中 ${foldedPureCount} 条纯情绪发声仍计入统计 · 点击核查）`;
       document.getElementById("noiseSummary").textContent = summaryLabel;
       document.getElementById("noiseList").innerHTML = list.map(n => `
-        <div class="noise-item">
+        <div class="noise-item" data-sid="${esc(n.sample_id)}" style="cursor:pointer;">
           ${n.counted_in_stats
             ? `<span class="mtag" style="background:var(--zhihu-soft);color:var(--zhihu);">纯情绪 · 已计入统计</span>`
             : `<span class="mtag warn">精细筛选已排除</span>`}
@@ -2469,6 +2848,12 @@
           <a href="${esc(n.url)}" target="_blank" rel="noopener" style="margin-left:auto;color:var(--zhihu);text-decoration:none;font-weight:600;">原文 ↗</a>
         </div>
       `).join("");
+      document.getElementById("noiseList").querySelectorAll(".noise-item[data-sid]").forEach(el => {
+        el.addEventListener("click", (e) => {
+          if (e.target.closest("a")) return;
+          openDrawer(el.getAttribute("data-sid"));
+        });
+      });
     }
 
     async function askPersona(overrideDomain = "", overrideKw = "") {
@@ -2568,7 +2953,23 @@
       if (!cmd.contains(e.target)) setPopoverOpen(false);
     });
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") setPopoverOpen(false);
+      if (e.key === "Escape") {
+        setPopoverOpen(false);
+        closeDrawer();
+      } else if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test((document.activeElement && document.activeElement.tagName) || "")) {
+        e.preventDefault();
+        const inp = document.getElementById("askInput");
+        inp.focus();
+        inp.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    });
+
+    document.getElementById("drawerCloseBtn").addEventListener("click", closeDrawer);
+    document.getElementById("drawerMask").addEventListener("click", closeDrawer);
+    document.getElementById("drawerLocateBtn").addEventListener("click", () => {
+      const sid = drawerSid;
+      closeDrawer();
+      if (sid) jumpToCard(sid);
     });
 
     document.getElementById("pureBtn").addEventListener("click", togglePureMode);

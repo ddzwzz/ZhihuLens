@@ -34,6 +34,11 @@ def api_meta():
     return engine.get_meta()
 
 
+@app.get("/api/answer")
+def api_answer(id: str = Query(default="")):
+    return engine.get_answer_detail(id)
+
+
 @app.get("/api/analyze")
 def api_analyze(
     domain: str = Query(default="消费决策"),
