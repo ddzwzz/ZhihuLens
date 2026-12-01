@@ -34,6 +34,7 @@
 | Eval - 01 | `data/chunks/eval_chunk_01.jsonl` (15条) | `data/labeled/eval_chunk_01.jsonl` | `DONE` | `PASS (15/15, 0报错)` |
 | Eval - 02 | `data/chunks/eval_chunk_02.jsonl` (15条) | `data/labeled/eval_chunk_02.jsonl` | `DONE` | `PASS (15/15, 0报错)` |
 | Wave 4 (Deep) | `data/chunks/deep_chunk_01.jsonl` ~ `deep_chunk_24.jsonl` (共346条) | `data/labeled/deep_chunk_XX.jsonl` | `DONE` | `PASS (346/346, 0报错)` |
+| Wave 5 (热榜单题·14万戒指) | `data/chunks/hot_ring_01.jsonl` ~ `hot_ring_12.jsonl` (共233条，100%同题全量) | `data/labeled/hot_ring_XX.jsonl` | `DONE` | `PASS (233/233, 0报错)` |
 
 > 后续批次 `chunk_06.jsonl` ~ `chunk_16.jsonl` 待 Wave 1 质检通过后由 Antigravity 自动派发（或若你有余力也可顺延继续，状态填 `DONE`）。
 
