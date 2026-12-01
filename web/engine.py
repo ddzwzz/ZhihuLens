@@ -124,6 +124,12 @@ def clean_author(raw: dict) -> str:
     return name if name else "知乎匿名答主"
 
 
+def is_pure_emotion(row: dict) -> bool:
+    """纯情绪输出：高情绪(>=4)且低信息干货(<=2)——适合在阅读区折叠，但完整保留于统计中。"""
+    ca = row["tags"]["content_analysis"]
+    return ca.get("emotion_level", 3) >= 4 and ca.get("info_density", 3) <= 2
+
+
 def get_meta() -> dict:
     rows = load_dataset()
     domain_counts = Counter(r["raw"].get("domain", "其他") for r in rows)
@@ -174,6 +180,7 @@ def analyze_data(
     domain: str = "消费决策",
     query: str = "",
     persona: str = "",
+    hide_pure_emotion: bool = False,
     exclude_marketing: bool = False,
     exclude_ai_slop: bool = False,
     max_emotion: int = 5,
@@ -181,9 +188,10 @@ def analyze_data(
     only_comment_signal: bool = False,
 ) -> dict:
     all_rows = load_dataset()
-    # 先计算当前领域+关键词下的全集（用于统计“一键纯净去噪”过滤掉了多少营销号/水贴/省了多少时间）
+    # 1) 全集范围（用于对比手动硬筛选掉的条数）
     base_scope = filter_rows(all_rows, domain=domain, query=query, persona=persona)
-    matched = filter_rows(
+    # 2) 统计全量层（stats_rows）：始终保留纯情绪内容，确保对抗光谱与群体统计不失真
+    stats_rows = filter_rows(
         all_rows,
         domain=domain,
         query=query,
@@ -195,19 +203,31 @@ def analyze_data(
         only_comment_signal=only_comment_signal,
     )
 
-    matched_ids = {r["raw"]["sample_id"] for r in matched}
-    filtered_out = [r for r in base_scope if r["raw"]["sample_id"] not in matched_ids]
+    # 3) 阅读展示层（reading_rows）：开启「折叠纯情绪」时仅隐藏纯情绪输出(情绪>=4且干货<=2)，
+    #    保留所有带情绪的高干货好回答(情绪>=4且干货>=3)与优质测评/分析，且纯情绪完整计入上方统计！
+    pure_emo_in_stats = [r for r in stats_rows if is_pure_emotion(r)]
+    if hide_pure_emotion:
+        reading_rows = [r for r in stats_rows if not is_pure_emotion(r)]
+        folded_pure_rows = pure_emo_in_stats
+    else:
+        reading_rows = stats_rows
+        folded_pure_rows = []
+
+    stats_ids = {r["raw"]["sample_id"] for r in stats_rows}
+    hard_filtered_out = [r for r in base_scope if r["raw"]["sample_id"] not in stats_ids]
+    filtered_out = folded_pure_rows + hard_filtered_out
+
     filtered_marketing = sum(
-        1 for r in filtered_out
+        1 for r in hard_filtered_out
         if r["tags"]["author_profile"]["role_type"] == "自媒体/测评/营销号"
         or r["tags"]["author_profile"]["interest_bias"] == "利益相关/软文引流嫌疑"
     )
     filtered_ai_slop = sum(
-        1 for r in filtered_out
+        1 for r in hard_filtered_out
         if r["tags"]["content_analysis"]["content_authenticity"] in ("疑似AI生成水文", "模板化/参数搬运/软文感")
     )
-    filtered_emotional = sum(
-        1 for r in filtered_out
+    filtered_emotional = len(folded_pure_rows) + sum(
+        1 for r in hard_filtered_out
         if r["tags"]["content_analysis"]["emotion_level"] >= 4
     )
     saved_chars = sum(len(r["raw"].get("content_text", "")) for r in filtered_out)
@@ -279,6 +299,7 @@ def analyze_data(
         return "mid"
 
     overall_bar = {"pro": 0, "mid": 0, "con": 0}
+    pure_emo_bar = {"pro": 0, "mid": 0, "con": 0}
     role_bars_raw: dict[str, dict[str, int]] = defaultdict(lambda: {"pro": 0, "mid": 0, "con": 0})
     length_bars_raw: dict[str, dict[str, int]] = {
         "短回答 (<350字)": {"pro": 0, "mid": 0, "con": 0, "emo_sum": 0},
@@ -286,12 +307,12 @@ def analyze_data(
         "长深度回答 (>900字)": {"pro": 0, "mid": 0, "con": 0, "emo_sum": 0},
     }
 
-    for row in matched:
+    # 第一层：基于 stats_rows 完成全量统计（纯情绪内容始终计入统计，确保分布真实）
+    for row in stats_rows:
         raw, tags = row["raw"], row["tags"]
         ap = tags["author_profile"]
         ca = tags["content_analysis"]
         cc = tags["comment_crosscheck"]
-        pqi = tags["persona_query_index"]
 
         role = ap["role_type"]
         stance = ca["stance"]
@@ -302,12 +323,22 @@ def analyze_data(
 
         bk = stance_bucket(stance)
         overall_bar[bk] += 1
+        if is_pure_emotion(row):
+            pure_emo_bar[bk] += 1
         role_bars_raw[role][bk] += 1
         text_len = len(raw.get("content_text", ""))
         l_key = "短回答 (<350字)" if text_len < 350 else ("中篇回答 (350-900字)" if text_len <= 900 else "长深度回答 (>900字)")
         length_bars_raw[l_key][bk] += 1
         length_bars_raw[l_key]["emo_sum"] += ca["emotion_level"]
 
+    # 第二层：基于 reading_rows 构建阅读区（切面简并、评论区预警、原回答证据池）
+    for row in reading_rows:
+        raw, tags = row["raw"], row["tags"]
+        ap = tags["author_profile"]
+        ca = tags["content_analysis"]
+        cc = tags["comment_crosscheck"]
+        pqi = tags["persona_query_index"]
+        text_len = len(raw.get("content_text", ""))
         author_disp = clean_author(raw)
         for c in ca.get("atomic_claims", []):
             claims_by_aspect[c["aspect"]].append({
@@ -344,6 +375,7 @@ def analyze_data(
             "vote_up_count": raw["vote_up_count"],
             "comment_count": raw["comment_count"],
             "text_len": text_len,
+            "is_pure_emotion": is_pure_emotion(row),
             "create_date": raw["create_date"],
             "edit_date": raw["edit_date"],
             "persona_label": pqi["persona_label"],
@@ -368,17 +400,17 @@ def analyze_data(
             "claims": items[:10],
         })
 
-    # 代表性短/长回答声音脉冲（用于补充评论区测谎仪，使单题右栏始终饱满有洞察）
+    # 代表性短/长回答声音脉冲（跟随阅读展示层，折叠纯情绪时展示有实质观点的短评脉冲）
     voice_pulses = []
     seen_pulse_ids = set()
-    # 优先选高干货代表 + 高情绪典型短回答
-    high_den_sorted = sorted(matched, key=lambda r: (r["tags"]["content_analysis"]["info_density"], r["raw"].get("vote_up_count", 0)), reverse=True)
+    high_den_sorted = sorted(reading_rows, key=lambda r: (r["tags"]["content_analysis"]["info_density"], r["raw"].get("vote_up_count", 0)), reverse=True)
     high_emo_short = sorted(
-        [r for r in matched if len(r["raw"].get("content_text", "")) < 350],
+        [r for r in reading_rows if len(r["raw"].get("content_text", "")) < 350],
         key=lambda r: (r["tags"]["content_analysis"]["emotion_level"], r["tags"]["content_analysis"]["info_density"]),
         reverse=True,
     )
-    for bucket_label, src_list, cap in [("深度代表", high_den_sorted, 3), ("短评情绪脉冲", high_emo_short, 3)]:
+    short_pulse_label = "精炼短评视角" if hide_pure_emotion else "短评情绪脉冲"
+    for bucket_label, src_list, cap in [("深度代表", high_den_sorted, 3), (short_pulse_label, high_emo_short, 3)]:
         cnt = 0
         for r in src_list:
             sid = r["raw"]["sample_id"]
@@ -423,21 +455,25 @@ def analyze_data(
     elif len(prefer_roles) > 2:
         quick_questions.append({"label": f"{prefer_roles[2]}有哪些避坑提醒？", "kw": prefer_roles[2]})
 
-    short_total = sum(1 for r in matched if len(r["raw"].get("content_text", "")) < 350)
-    high_den_total = sum(1 for r in matched if r["tags"]["content_analysis"]["info_density"] >= 4)
-    noise_in_scope = sum(
-        1 for r in base_scope
-        if r["tags"]["author_profile"]["role_type"] == "自媒体/测评/营销号"
-        or r["tags"]["author_profile"]["interest_bias"] == "利益相关/软文引流嫌疑"
-        or r["tags"]["content_analysis"]["content_authenticity"] in ("疑似AI生成水文", "模板化/参数搬运/软文感")
+    short_total = sum(1 for r in stats_rows if len(r["raw"].get("content_text", "")) < 350)
+    high_den_total = sum(1 for r in stats_rows if r["tags"]["content_analysis"]["info_density"] >= 4)
+    pure_emo_total = len(pure_emo_in_stats)
+    passionate_good_total = sum(
+        1 for r in stats_rows
+        if r["tags"]["content_analysis"]["emotion_level"] >= 4
+        and r["tags"]["content_analysis"]["info_density"] >= 3
     )
     hero_kpis = {
-        "total_matched": len(matched),
+        "total_stats": len(stats_rows),
+        "total_reading": len(reading_rows),
+        "total_matched": len(reading_rows),
         "total_in_scope": len(base_scope),
         "short_count": short_total,
-        "short_pct": round(short_total / len(matched) * 100, 1) if matched else 0.0,
+        "short_pct": round(short_total / len(stats_rows) * 100, 1) if stats_rows else 0.0,
         "high_density_count": high_den_total,
-        "noise_detected": noise_in_scope,
+        "pure_emotion_count": pure_emo_total,
+        "pure_emotion_pct": round(pure_emo_total / len(stats_rows) * 100, 1) if stats_rows else 0.0,
+        "passionate_good_count": passionate_good_total,
     }
     all_stances = list(stance_dist.keys())
     matrix = {
@@ -448,6 +484,7 @@ def analyze_data(
         ],
     }
 
+    folded_ids = {r["raw"]["sample_id"] for r in folded_pure_rows}
     filtered_preview = [
         {
             "sample_id": r["raw"]["sample_id"],
@@ -455,14 +492,17 @@ def analyze_data(
             "author": clean_author(r["raw"]),
             "persona_label": r["tags"]["persona_query_index"]["persona_label"],
             "role": r["tags"]["author_profile"]["role_type"],
+            "stance": r["tags"]["content_analysis"]["stance"],
+            "summary": r["tags"]["content_analysis"]["one_line_summary"],
             "interest_bias": r["tags"]["author_profile"]["interest_bias"],
             "authenticity": r["tags"]["content_analysis"]["content_authenticity"],
             "emotion": r["tags"]["content_analysis"]["emotion_level"],
             "density": r["tags"]["content_analysis"]["info_density"],
             "comment_delta": r["tags"]["comment_crosscheck"]["comment_delta"],
+            "counted_in_stats": r["raw"]["sample_id"] in folded_ids,
             "url": r["raw"]["url"],
         }
-        for r in filtered_out[:15]
+        for r in filtered_out[:25]
     ]
 
     def to_bar(label: str, d: dict, extra: str = "") -> dict:
@@ -479,10 +519,10 @@ def analyze_data(
             "extra": extra,
         }
 
-    total_matched_safe = max(1, len(matched))
+    total_stats_safe = max(1, len(stats_rows))
     role_confrontation = []
     for role, cnt in role_dist.most_common(6):
-        share_pct = round(cnt / total_matched_safe * 100, 1)
+        share_pct = round(cnt / total_stats_safe * 100, 1)
         b = to_bar(role.split("/")[0], role_bars_raw[role])
         b["share_pct"] = share_pct
         role_confrontation.append(b)
@@ -493,8 +533,18 @@ def analyze_data(
         avg_emo = round(ld["emo_sum"] / tot, 1) if tot else 0
         b = to_bar(lk, ld, extra=f"平均情绪 {avg_emo}/5")
         b["avg_emotion"] = avg_emo
-        b["share_pct"] = round(tot / total_matched_safe * 100, 1)
+        b["share_pct"] = round(tot / total_stats_safe * 100, 1)
         length_confrontation.append(b)
+
+    pure_emo_bar_obj = to_bar("纯情绪发声", pure_emo_bar)
+    pure_emotion_stats = {
+        "total_in_stats": pure_emo_total,
+        "pct_in_stats": round(pure_emo_total / len(stats_rows) * 100, 1) if stats_rows else 0.0,
+        "folded_count": len(folded_pure_rows),
+        "hide_pure_emotion": hide_pure_emotion,
+        "passionate_good_kept": passionate_good_total,
+        "stance_bar": pure_emo_bar_obj,
+    }
 
     canonical_stances = [
         ("明确支持/推荐", "pro", "明确支持"),
@@ -518,7 +568,7 @@ def analyze_data(
     good_cnt = sum(1 for a in comment_alerts if a["credibility"] == "增强可信")
     overall_b = to_bar("全量回答总对抗", overall_bar)
     topic_digest = {
-        "headline": f"共覆盖 {len(matched)} 条有效回答：支持/有条件支持 {overall_b['pro_pct']}% · 中立/经历 {overall_b['mid_pct']}% · 反对/劝退 {overall_b['con_pct']}%",
+        "headline": f"共统计 {len(stats_rows)} 条有效回答：支持/有条件支持 {overall_b['pro_pct']}% · 中立/经历 {overall_b['mid_pct']}% · 反对/劝退 {overall_b['con_pct']}%",
         "who_speaks": "主力发声群体：" + ("、".join(top_roles) if top_roles else "暂无"),
         "core_focus": "高频讨论切面：" + (" / ".join(top_aspects) if top_aspects else "暂无"),
         "comment_pulse": f"评论区交叉验证：{good_cnt} 条获同经历印证，{warn_cnt} 条触发打脸/降权预警",
@@ -526,9 +576,13 @@ def analyze_data(
 
     return {
         "total_in_scope": len(base_scope),
-        "total_matched": len(matched),
+        "total_stats": len(stats_rows),
+        "total_matched": len(reading_rows),
+        "pure_emotion_stats": pure_emotion_stats,
         "noise_stats": {
             "filtered_total": len(filtered_out),
+            "folded_pure_emotion": len(folded_pure_rows),
+            "hard_filtered_total": len(hard_filtered_out),
             "filtered_marketing": filtered_marketing,
             "filtered_ai_slop": filtered_ai_slop,
             "filtered_emotional": filtered_emotional,
@@ -570,12 +624,14 @@ def ask_persona_query(
     question: str,
     domain: str = "全部",
     persona_keywords: str = "",
-    exclude_marketing: bool = True,
-    max_emotion: int = 4,
+    exclude_marketing: bool = False,
+    max_emotion: int = 5,
+    hide_pure_emotion: bool = True,
 ) -> dict:
     rows = load_dataset()
     kw_str = persona_keywords.strip() or " ".join(extract_keywords_from_question(question))
 
+    # 全量定位目标人群（纯情绪内容照常计入该群体的真实立场统计）
     matched = filter_rows(
         rows, domain=domain, persona=kw_str, exclude_marketing=exclude_marketing, max_emotion=max_emotion
     )
@@ -584,7 +640,9 @@ def ask_persona_query(
             rows, domain=domain, query=kw_str, exclude_marketing=exclude_marketing, max_emotion=max_emotion
         )
 
-    top = matched[:8]
+    # 抽样展示高干货代表观点时优先跳过纯情绪宣泄，保留带情绪的高干货好回答
+    substantive = [r for r in matched if not is_pure_emotion(r)] if hide_pure_emotion else matched
+    top = (substantive or matched)[:8]
     if not top:
         return {
             "answer": "当前知识库中未检索到完全匹配该人物特征的回答。建议放宽「过滤营销号 / 情绪上限」或尝试更通用的特征词（如：车主、被裁、家长、学生、从业者）。",

@@ -49,6 +49,7 @@ class Handler(BaseHTTPRequestHandler):
                 domain=qstr("domain", "消费决策"),
                 query=qstr("query", ""),
                 persona=qstr("persona", ""),
+                hide_pure_emotion=qbool("hide_pure_emotion"),
                 exclude_marketing=qbool("exclude_marketing"),
                 exclude_ai_slop=qbool("exclude_ai_slop"),
                 max_emotion=qint("max_emotion", 5),
@@ -70,8 +71,9 @@ class Handler(BaseHTTPRequestHandler):
                 question=payload.get("question", ""),
                 domain=payload.get("domain", "全部"),
                 persona_keywords=payload.get("persona_keywords", ""),
-                exclude_marketing=bool(payload.get("exclude_marketing", True)),
-                max_emotion=int(payload.get("max_emotion", 4)),
+                exclude_marketing=bool(payload.get("exclude_marketing", False)),
+                max_emotion=int(payload.get("max_emotion", 5)),
+                hide_pure_emotion=bool(payload.get("hide_pure_emotion", True)),
             )
             self._send_json(res)
             return

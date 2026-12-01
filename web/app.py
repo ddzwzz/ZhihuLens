@@ -39,6 +39,7 @@ def api_analyze(
     domain: str = Query(default="消费决策"),
     query: str = Query(default=""),
     persona: str = Query(default=""),
+    hide_pure_emotion: bool = Query(default=False),
     exclude_marketing: bool = Query(default=False),
     exclude_ai_slop: bool = Query(default=False),
     max_emotion: int = Query(default=5, ge=1, le=5),
@@ -49,6 +50,7 @@ def api_analyze(
         domain=domain,
         query=query,
         persona=persona,
+        hide_pure_emotion=hide_pure_emotion,
         exclude_marketing=exclude_marketing,
         exclude_ai_slop=exclude_ai_slop,
         max_emotion=max_emotion,
@@ -61,8 +63,9 @@ class PersonaAskRequest(BaseModel):
     question: str
     domain: str = "全部"
     persona_keywords: str = ""
-    exclude_marketing: bool = True
-    max_emotion: int = 4
+    exclude_marketing: bool = False
+    max_emotion: int = 5
+    hide_pure_emotion: bool = True
 
 
 @app.post("/api/ask_persona")
@@ -73,6 +76,7 @@ def api_ask_persona(req: PersonaAskRequest):
         persona_keywords=req.persona_keywords,
         exclude_marketing=req.exclude_marketing,
         max_emotion=req.max_emotion,
+        hide_pure_emotion=req.hide_pure_emotion,
     )
 
 

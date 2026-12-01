@@ -1466,9 +1466,9 @@
       </div>
 
       <div class="top-actions">
-        <button type="button" class="pure-switch" id="pureBtn" aria-pressed="false" title="一键过滤营销软文、参数搬运、疑似AI水文与高情绪宣泄">
+        <button type="button" class="pure-switch active" id="pureBtn" aria-pressed="true" title="仅从阅读区折叠纯情绪宣泄（情绪≥4且干货≤2），保留带情绪的高干货好回答，且纯情绪内容仍完整计入全景统计">
           <span class="sw-track"><span class="sw-knob"></span></span>
-          <span id="pureLabel">纯净去噪</span>
+          <span id="pureLabel">已折叠纯情绪</span>
           <span class="pure-badge num" id="pureBadge"></span>
         </button>
         <button type="button" class="btn" id="filterToggleBtn" aria-expanded="false">
@@ -1500,8 +1500,9 @@
       </div>
       <div class="f-checks">
         <div class="f-checks-left">
+          <label><input type="checkbox" id="chkHidePureEmo" checked /> 阅读区折叠纯情绪（仍完整计入统计）</label>
           <label><input type="checkbox" id="chkMarketing" /> 屏蔽营销号与软文引流</label>
-          <label><input type="checkbox" id="chkAiSlop" /> 屏蔽参数搬运与疑似 AI 水文</label>
+          <label><input type="checkbox" id="chkAiSlop" /> 屏蔽搬运与疑似 AI 水文</label>
           <label><input type="checkbox" id="chkComment" /> 只看评论区有印证或打脸</label>
         </div>
         <button type="button" class="btn" id="resetFiltersBtn" style="padding:5px 12px;font-size:12px;">重置筛选</button>
@@ -1510,13 +1511,13 @@
   </div>
 
   <main class="container">
-    <!-- 去噪省时战报条 -->
+    <!-- 去噪/折叠战报条（统计保真提示） -->
     <div class="savings-bar" id="savingsBanner">
       <span class="savings-left">
         <svg class="ic" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
         <span id="savingsText"></span>
       </span>
-      <button type="button" class="savings-action" id="openNoiseBtn">核查已拦截内容 →</button>
+      <button type="button" class="savings-action" id="openNoiseBtn">查看已折叠内容 →</button>
     </div>
 
     <!-- 第一屏 A：单题全景主角台 -->
@@ -1542,7 +1543,7 @@
         <div class="kpi-cell">
           <span class="kpi-icon blue"><svg class="ic" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></span>
           <div class="kpi-body">
-            <div class="kpi-label">全量透视回答</div>
+            <div class="kpi-label">全量统计样本</div>
             <div class="kpi-val num c-blue" id="kpiTotal">--</div>
           </div>
         </div>
@@ -1560,11 +1561,11 @@
             <div class="kpi-val num" id="kpiDeep">--</div>
           </div>
         </div>
-        <div class="kpi-cell">
-          <span class="kpi-icon rose"><svg class="ic" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg></span>
+        <div class="kpi-cell" title="高情绪(≥4)且低信息密度(≤2)的纯情绪宣泄，折叠阅读时依然计入全景统计">
+          <span class="kpi-icon rose"><svg class="ic" viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg></span>
           <div class="kpi-body">
-            <div class="kpi-label">识别营销 / 低质噪音</div>
-            <div class="kpi-val num c-rose" id="kpiNoise">--</div>
+            <div class="kpi-label">纯情绪发声（计入统计）</div>
+            <div class="kpi-val num c-rose" id="kpiPureEmo">--</div>
           </div>
         </div>
       </div>
@@ -1697,7 +1698,7 @@
 
   <script>
     let currentDomain = "";
-    let pureMode = false;
+    let hidePureEmotion = true;
     let timer = null;
     let selectedDynamicTags = [];
     let focusedRole = "";
@@ -1851,32 +1852,28 @@
     }
 
     function togglePureMode() {
-      pureMode = !pureMode;
-      document.getElementById("chkMarketing").checked = pureMode;
-      document.getElementById("chkAiSlop").checked = pureMode;
-      document.getElementById("emoSlider").value = pureMode ? 3 : 5;
-      document.getElementById("emoVal").textContent = pureMode ? "3" : "5";
-      document.getElementById("denSlider").value = pureMode ? 2 : 1;
-      document.getElementById("denVal").textContent = pureMode ? "2" : "1";
+      hidePureEmotion = !hidePureEmotion;
+      document.getElementById("chkHidePureEmo").checked = hidePureEmotion;
       syncPureBtn();
       analyze();
     }
 
     function syncPureBtn() {
-      const active = document.getElementById("chkMarketing").checked && document.getElementById("chkAiSlop").checked;
-      pureMode = active;
+      const active = document.getElementById("chkHidePureEmo").checked;
+      hidePureEmotion = active;
       const btn = document.getElementById("pureBtn");
       btn.classList.toggle("active", active);
       btn.setAttribute("aria-pressed", String(active));
-      document.getElementById("pureLabel").textContent = active ? "纯净模式" : "纯净去噪";
+      document.getElementById("pureLabel").textContent = active ? "已折叠纯情绪" : "折叠纯情绪";
     }
 
     function resetAllFilters() {
       focusedRole = "";
       selectedDynamicTags = [];
-      pureMode = false;
+      hidePureEmotion = true;
       document.getElementById("queryInput").value = "";
       document.getElementById("personaInput").value = "";
+      document.getElementById("chkHidePureEmo").checked = true;
       document.getElementById("chkMarketing").checked = false;
       document.getElementById("chkAiSlop").checked = false;
       document.getElementById("chkComment").checked = false;
@@ -1933,6 +1930,7 @@
         domain: currentDomain,
         query: qVal,
         persona: pVal,
+        hide_pure_emotion: document.getElementById("chkHidePureEmo").checked,
         exclude_marketing: document.getElementById("chkMarketing").checked,
         exclude_ai_slop: document.getElementById("chkAiSlop").checked,
         max_emotion: document.getElementById("emoSlider").value,
@@ -1965,25 +1963,47 @@
       // 动态聚焦状态条
       renderActiveFocusBar(qVal, pVal);
 
-      // 4列 KPI
+      // 4列 KPI（统计层保真 + 清晰标注阅读区条数与纯情绪占比）
       const kpi = data.hero_kpis || {};
-      document.getElementById("kpiTotal").innerHTML = `${kpi.total_matched ?? 0}<small>/ ${kpi.total_in_scope ?? 0} 条</small>`;
+      const statsN = kpi.total_stats ?? 0;
+      const readN = kpi.total_reading ?? statsN;
+      document.getElementById("kpiTotal").innerHTML = readN < statsN
+        ? `${statsN}<small>条 · 阅读 ${readN} 条</small>`
+        : `${statsN}<small>/ ${kpi.total_in_scope ?? statsN} 条</small>`;
       document.getElementById("kpiShort").innerHTML = `${kpi.short_pct ?? 0}%<small>${kpi.short_count ?? 0} 条</small>`;
       document.getElementById("kpiDeep").innerHTML = `${kpi.high_density_count ?? 0}<small>条</small>`;
-      document.getElementById("kpiNoise").innerHTML = `${kpi.noise_detected ?? 0}<small>条</small>`;
+      document.getElementById("kpiPureEmo").innerHTML = `${kpi.pure_emotion_pct ?? 0}%<small>${kpi.pure_emotion_count ?? 0} 条</small>`;
 
-      // 去噪战报 & 顶部开关角标
+      // 折叠纯情绪 & 手动筛除战报条
       const ns = data.noise_stats || {};
+      const pe = data.pure_emotion_stats || {};
       const badge = document.getElementById("pureBadge");
       const banner = document.getElementById("savingsBanner");
-      if (ns.filtered_total > 0) {
-        badge.textContent = `-${ns.filtered_total}`;
+      const foldedN = ns.folded_pure_emotion || 0;
+      const hardN = ns.hard_filtered_total || 0;
+
+      if (foldedN > 0) {
+        badge.textContent = `-${foldedN}`;
         badge.classList.add("show");
-        banner.style.display = "flex";
-        document.getElementById("savingsText").textContent =
-          `已过滤 ${ns.filtered_total} 条噪音回答（含 ${ns.filtered_marketing} 条营销软文、${ns.filtered_ai_slop} 条搬运/水文、${ns.filtered_emotional} 条高情绪输出），节省约 ${ns.saved_minutes} 分钟阅读时间`;
       } else {
         badge.classList.remove("show");
+      }
+
+      if (foldedN > 0 || hardN > 0) {
+        banner.style.display = "flex";
+        const parts = [];
+        if (foldedN > 0) {
+          const psb = pe.stance_bar || {};
+          parts.push(`阅读区已折叠 ${foldedN} 条纯情绪宣泄（仍完整计入上方全景统计：支持 ${psb.pro_pct ?? 0}% · 中立 ${psb.mid_pct ?? 0}% · 反对 ${psb.con_pct ?? 0}%）`);
+          if (pe.passionate_good_kept > 0) {
+            parts.push(`同时保留了 ${pe.passionate_good_kept} 条带情绪的高干货好回答`);
+          }
+        }
+        if (hardN > 0) {
+          parts.push(`另有 ${hardN} 条按精细筛选条件排除`);
+        }
+        document.getElementById("savingsText").textContent = parts.join("；");
+      } else {
         banner.style.display = "none";
       }
 
@@ -1995,7 +2015,7 @@
       allItemsCache = data.items || [];
       visibleCount = 6;
       renderCards();
-      renderNoiseDrawer(data.filtered_preview || [], ns.filtered_total || 0);
+      renderNoiseDrawer(data.filtered_preview || [], ns.filtered_total || 0, foldedN);
     }
 
     function renderActiveFocusBar(qVal, pVal) {
@@ -2329,6 +2349,7 @@
                 <span class="dot-meter" title="情绪浓度 ${ca.emotion_level}/5">情绪 ${renderDots(ca.emotion_level, "emo")}</span>
               </div>
               <div style="display:flex;gap:5px;align-items:center;">
+                ${it.is_pure_emotion ? `<span class="bias-chip" style="background:var(--amber-soft);color:var(--amber);">纯情绪</span>` : ""}
                 ${isBias ? `<span class="bias-chip">疑似引流</span>` : ""}
                 ${lenLabel ? `<span class="len-chip num">${lenLabel}</span>` : ""}
               </div>
@@ -2359,18 +2380,23 @@
       el.scrollIntoView({ behavior: "smooth", block: "center" });
     }
 
-    function renderNoiseDrawer(list, total) {
+    function renderNoiseDrawer(list, total, foldedPureCount = 0) {
       const drawer = document.getElementById("noiseDrawer");
       if (!total) { drawer.style.display = "none"; return; }
       drawer.style.display = "block";
-      document.getElementById("noiseSummary").textContent = `已折叠 ${total} 条低质 / 软文 / 高情绪回答（点击核查）`;
+      const summaryLabel = foldedPureCount === total
+        ? `已从阅读区折叠 ${total} 条纯情绪发声（仍完整计入上方全景统计 · 点击核查）`
+        : `已折叠/筛除 ${total} 条回答（其中 ${foldedPureCount} 条纯情绪发声仍计入统计 · 点击核查）`;
+      document.getElementById("noiseSummary").textContent = summaryLabel;
       document.getElementById("noiseList").innerHTML = list.map(n => `
         <div class="noise-item">
-          <span class="mtag warn">${esc(n.role.split("/")[0])}</span>
-          <span class="mtag">${esc(n.authenticity)}</span>
+          ${n.counted_in_stats
+            ? `<span class="mtag" style="background:var(--zhihu-soft);color:var(--zhihu);">纯情绪 · 已计入统计</span>`
+            : `<span class="mtag warn">精细筛选已排除</span>`}
+          <span class="mtag">${esc(n.stance || n.role.split("/")[0])}</span>
           <span class="mtag num">情绪 ${n.emotion}/5 · 干货 ${n.density}/5</span>
           <b style="color:var(--ink);">${esc(n.author || "知乎匿名答主")}</b>
-          <span>${esc(n.persona_label)}</span>
+          <span>${esc(n.summary || n.persona_label)}</span>
           <a href="${esc(n.url)}" target="_blank" rel="noopener" style="margin-left:auto;color:var(--zhihu);text-decoration:none;font-weight:600;">原文 ↗</a>
         </div>
       `).join("");
@@ -2390,8 +2416,9 @@
           question: q,
           domain: overrideDomain || currentDomain || "全部",
           persona_keywords: overrideKw || "",
-          exclude_marketing: true,
-          max_emotion: 4
+          exclude_marketing: document.getElementById("chkMarketing").checked,
+          max_emotion: Number(document.getElementById("emoSlider").value || 5),
+          hide_pure_emotion: document.getElementById("chkHidePureEmo").checked
         })
       });
       const data = await res.json();
@@ -2489,8 +2516,9 @@
       document.getElementById("denVal").textContent = e.target.value;
       analyze();
     });
-    document.getElementById("chkMarketing").addEventListener("change", () => { syncPureBtn(); analyze(); });
-    document.getElementById("chkAiSlop").addEventListener("change", () => { syncPureBtn(); analyze(); });
+    document.getElementById("chkHidePureEmo").addEventListener("change", () => { syncPureBtn(); analyze(); });
+    document.getElementById("chkMarketing").addEventListener("change", analyze);
+    document.getElementById("chkAiSlop").addEventListener("change", analyze);
     document.getElementById("chkComment").addEventListener("change", analyze);
 
     document.getElementById("btnViewRole").addEventListener("click", () => switchBarMode("role"));
