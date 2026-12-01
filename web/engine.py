@@ -130,6 +130,277 @@ def is_pure_emotion(row: dict) -> bool:
     return ca.get("emotion_level", 3) >= 4 and ca.get("info_density", 3) <= 2
 
 
+# 每个单题与领域明确绑定「立场宾语 / 锚定命题」，彻底消除无宾语的“支持/反对”歧义
+TOPIC_STANCE_SPECS: dict[str, dict[str, Any]] = {
+    "热榜全景·14万戒指争议": {
+        "target": "失主应履行 5000 元悬赏尾款约定",
+        "pro_label": "支持付尾款 / 谴责失主赖账",
+        "pro_short": "支持付尾款",
+        "mid_label": "各打五十大板 / 客观复盘 / 跑题",
+        "mid_short": "中立/跑题",
+        "con_label": "质疑拾得人索酬 / 偏理解失主",
+        "con_short": "质疑索酬",
+        "stance_names": {
+            "明确支持/推荐": "力挺兑现尾款",
+            "有条件支持": "有条件认同付尾款",
+            "中立权衡/视情况": "各打五十大板",
+            "客观陈述/经历分享": "客观复盘",
+            "质疑问题前提/转移焦点": "借题发挥/跑题",
+            "有条件反对/慎选": "质疑报酬过高",
+            "明确反对/劝退": "质疑拾得人动机",
+        },
+    },
+    "单题全景·后悔买电车": {
+        "target": "购买新能源汽车（值得买 / 不后悔）",
+        "pro_label": "支持买电车 / 不后悔推荐",
+        "pro_short": "支持买电车",
+        "mid_label": "油电权衡 / 客观用车经历",
+        "mid_short": "权衡/经历",
+        "con_label": "后悔买电车 / 劝退慎买",
+        "con_short": "后悔劝退",
+        "stance_names": {
+            "明确支持/推荐": "力挺电车/不后悔",
+            "有条件支持": "有条件推荐电车",
+            "中立权衡/视情况": "油电权衡/看场景",
+            "客观陈述/经历分享": "客观用车经历",
+            "质疑问题前提/转移焦点": "质疑前提/跑题",
+            "有条件反对/慎选": "慎买电车(看条件)",
+            "明确反对/劝退": "明确后悔/劝退",
+        },
+    },
+    "超级单题·AI淘汰程序员": {
+        "target": "程序员将在 10 年内被 AI 淘汰",
+        "pro_label": "认为会被 AI 淘汰 / 大幅替代",
+        "pro_short": "会被淘汰",
+        "mid_label": "能力分层 / 行业分化观望",
+        "mid_short": "分化观望",
+        "con_label": "认为不会被淘汰 / 仅改工作形态",
+        "con_short": "不会被淘汰",
+        "stance_names": {
+            "明确支持/推荐": "明确会被AI淘汰",
+            "有条件支持": "部分岗位将被替代",
+            "中立权衡/视情况": "视层级分化",
+            "客观陈述/经历分享": "一线实测经历",
+            "质疑问题前提/转移焦点": "质疑命题前提",
+            "有条件反对/慎选": "难替代(需转型)",
+            "明确反对/劝退": "明确不会被淘汰",
+        },
+    },
+    "经典单题·程序员35岁": {
+        "target": "35 岁程序员可顺利突围破局",
+        "pro_label": "看好破局出路 / 经验仍值钱",
+        "pro_short": "看好破局",
+        "mid_label": "客观经历 / 视技术与赛道",
+        "mid_short": "经历/视情况",
+        "con_label": "警示年龄危机 / 劝退纯卷码农",
+        "con_short": "警示危机",
+        "stance_names": {
+            "明确支持/推荐": "明确看好破局",
+            "有条件支持": "有条件可突围",
+            "中立权衡/视情况": "视个人赛道",
+            "客观陈述/经历分享": "亲历复盘",
+            "质疑问题前提/转移焦点": "质疑前提",
+            "有条件反对/慎选": "警示高风险",
+            "明确反对/劝退": "明确劝退/看空",
+        },
+    },
+    "消费决策": {
+        "target": "入手所讨论的消费品（电车 / 家电 / 数码）",
+        "pro_label": "推荐购买 / 体验正向",
+        "pro_short": "推荐入手",
+        "mid_label": "按需求权衡 / 真实实测",
+        "mid_short": "看场景/实测",
+        "con_label": "劝退避坑 / 慎买拔草",
+        "con_short": "劝退避坑",
+        "stance_names": {
+            "明确支持/推荐": "明确推荐入手",
+            "有条件支持": "有条件推荐买",
+            "中立权衡/视情况": "看预算场景",
+            "客观陈述/经历分享": "客观实测体验",
+            "质疑问题前提/转移焦点": "质疑对比前提",
+            "有条件反对/慎选": "慎买/防踩坑",
+            "明确反对/劝退": "明确劝退拔草",
+        },
+    },
+    "学业就业": {
+        "target": "选择读研 / 读博 / 留学深造",
+        "pro_label": "推荐深造 / 读研读博值得",
+        "pro_short": "推荐深造",
+        "mid_label": "看院校专业 / 经历分享",
+        "mid_short": "看专业/经历",
+        "con_label": "劝退深造 / 建议早就业",
+        "con_short": "劝退深造",
+        "stance_names": {
+            "明确支持/推荐": "明确推荐深造",
+            "有条件支持": "有条件值得读",
+            "中立权衡/视情况": "看院校专业",
+            "客观陈述/经历分享": "亲身经历分享",
+            "质疑问题前提/转移焦点": "质疑前提",
+            "有条件反对/慎选": "慎选深造",
+            "明确反对/劝退": "明确劝退读研博",
+        },
+    },
+    "房产理财": {
+        "target": "当前买房或提前还房贷",
+        "pro_label": "支持买房 / 赞成提前还贷",
+        "pro_short": "支持买/还贷",
+        "mid_label": "算账权衡 / 视现金流而定",
+        "mid_short": "算账权衡",
+        "con_label": "反对买房 / 警示缩水与负债",
+        "con_short": "反对/警示风险",
+        "stance_names": {
+            "明确支持/推荐": "明确支持买/还贷",
+            "有条件支持": "有条件支持",
+            "中立权衡/视情况": "算账看现金流",
+            "客观陈述/经历分享": "客观算账经历",
+            "质疑问题前提/转移焦点": "质疑前提",
+            "有条件反对/慎选": "慎防负债风险",
+            "明确反对/劝退": "明确反对/劝退",
+        },
+    },
+    "职场规划": {
+        "target": "采取所讨论的职场路径（裸辞 / 进体制 / 转型）",
+        "pro_label": "支持该职场选择",
+        "pro_short": "支持该路径",
+        "mid_label": "亲历复盘 / 视阶段权衡",
+        "mid_short": "经历/权衡",
+        "con_label": "劝退该选择 / 警示风险",
+        "con_short": "劝退该路径",
+        "stance_names": {
+            "明确支持/推荐": "明确推荐该路径",
+            "有条件支持": "有条件可行",
+            "中立权衡/视情况": "视个人阶段",
+            "客观陈述/经历分享": "真实职场经历",
+            "质疑问题前提/转移焦点": "质疑前提",
+            "有条件反对/慎选": "慎选该路径",
+            "明确反对/劝退": "明确劝退",
+        },
+    },
+    "科技AI": {
+        "target": "看好当前 AI / 机器人落地与投入",
+        "pro_label": "看好技术落地 / 值得投入",
+        "pro_short": "看好落地",
+        "mid_label": "理性实测 / 客观拆解",
+        "mid_short": "理性实测",
+        "con_label": "质疑泡沫 / 劝退盲目投入",
+        "con_short": "质疑泡沫",
+        "stance_names": {
+            "明确支持/推荐": "明确看好落地",
+            "有条件支持": "有条件值得投入",
+            "中立权衡/视情况": "看落地场景",
+            "客观陈述/经历分享": "技术实测复盘",
+            "质疑问题前提/转移焦点": "质疑炒作前提",
+            "有条件反对/慎选": "慎防高估风险",
+            "明确反对/劝退": "明确看空泡沫",
+        },
+    },
+    "健康生活": {
+        "target": "选择该健康或生活方式（近视手术 / 养宠等）",
+        "pro_label": "推荐尝试 / 正向体验",
+        "pro_short": "推荐尝试",
+        "mid_label": "客观科普 / 视体质预算",
+        "mid_short": "看体质/科普",
+        "con_label": "劝退警示 / 提示后遗症与成本",
+        "con_short": "劝退警示",
+        "stance_names": {
+            "明确支持/推荐": "明确推荐体验",
+            "有条件支持": "有条件适合做",
+            "中立权衡/视情况": "看个人体质",
+            "客观陈述/经历分享": "亲身恢复记录",
+            "质疑问题前提/转移焦点": "质疑前提",
+            "有条件反对/慎选": "慎做/看风险",
+            "明确反对/劝退": "明确劝退避雷",
+        },
+    },
+    "情感家庭": {
+        "target": "步入婚姻或生育选择",
+        "pro_label": "认同值得 / 正向体验",
+        "pro_short": "认同值得",
+        "mid_label": "视伴侣条件权衡 / 经历",
+        "mid_short": "看伴侣/经历",
+        "con_label": "后悔警示 / 劝退冲动婚育",
+        "con_short": "后悔劝退",
+        "stance_names": {
+            "明确支持/推荐": "明确认同值得",
+            "有条件支持": "遇对人值得",
+            "中立权衡/视情况": "视伴侣条件",
+            "客观陈述/经历分享": "真实婚姻经历",
+            "质疑问题前提/转移焦点": "质疑前提",
+            "有条件反对/慎选": "慎婚/多考察",
+            "明确反对/劝退": "明确后悔劝退",
+        },
+    },
+    "行业争议": {
+        "target": "认可该行业模式或政策（预制菜 / 网约车 / 创业）",
+        "pro_label": "认可支持该行业模式",
+        "pro_short": "认可模式",
+        "mid_label": "客观拆解 / 视合规与成本",
+        "mid_short": "客观拆解",
+        "con_label": "反对质疑 / 揭露内幕风险",
+        "con_short": "反对揭露",
+        "stance_names": {
+            "明确支持/推荐": "明确支持模式",
+            "有条件支持": "合规前提下认可",
+            "中立权衡/视情况": "视合规与成本",
+            "客观陈述/经历分享": "行业一线复盘",
+            "质疑问题前提/转移焦点": "质疑讨论前提",
+            "有条件反对/慎选": "警示隐性风险",
+            "明确反对/劝退": "明确反对劝退",
+        },
+    },
+}
+
+DEFAULT_STANCE_SPEC: dict[str, Any] = {
+    "target": "各问题核心讨论选项或命题",
+    "pro_label": "支持 / 推荐目标选项",
+    "pro_short": "支持目标选项",
+    "mid_label": "中立权衡 / 客观经历 / 质疑前提",
+    "mid_short": "中立/经历",
+    "con_label": "反对 / 劝退目标选项",
+    "con_short": "反对目标选项",
+    "stance_names": {
+        "明确支持/推荐": "明确支持目标项",
+        "有条件支持": "有条件支持目标项",
+        "中立权衡/视情况": "中立权衡",
+        "客观陈述/经历分享": "客观经历",
+        "质疑问题前提/转移焦点": "质疑前提/跑题",
+        "有条件反对/慎选": "有条件反对/慎选",
+        "明确反对/劝退": "明确反对/劝退",
+    },
+}
+
+
+def get_stance_spec(domain: str) -> dict[str, Any]:
+    return TOPIC_STANCE_SPECS.get(domain, DEFAULT_STANCE_SPEC)
+
+
+def resolve_canonical_stance(row: dict) -> str:
+    """
+    将立场统一锚定到话题标准宾语：
+    特别修正「热榜全景·14万戒指争议」早期标注因开放题干无宾语产生的极性漂移——
+    统一以「失主应履行5000元悬赏尾款约定」为宾语，使“挺拾得人”与“斥失主赖账”归一到同一侧，
+    仅将真正质疑拾得人动机/认为报酬过高的回答保留在反对侧。
+    """
+    raw_st = row["tags"]["content_analysis"]["stance"]
+    dom = row["raw"].get("domain", "")
+    if dom == "热榜全景·14万戒指争议" and raw_st in ("明确反对/劝退", "有条件反对/慎选"):
+        ca = row["tags"]["content_analysis"]
+        summary = ca.get("one_line_summary", "")
+        claims_txt = " ".join(c.get("claim", "") for c in ca.get("atomic_claims", []))
+        blob = summary + " " + claims_txt
+        anti_finder_cues = (
+            "报酬过高", "极可能一度想侵吞", "拾得人太贪", "质疑拾得人索酬",
+            "不好意思再要报酬", "看风向", "天上掉馅饼", "索酬的正当性",
+        )
+        if any(cue in blob for cue in anti_finder_cues):
+            return raw_st
+        if "分情形劝人别捡" in summary:
+            return "中立权衡/视情况"
+        # 其余标为“反对”的实为「反对失主拒付/谴责赖账」，在锚定命题「失主应履行5000元尾款约定」下属于支持侧
+        return "明确支持/推荐"
+    return raw_st
+
+
 def get_meta() -> dict:
     rows = load_dataset()
     domain_counts = Counter(r["raw"].get("domain", "其他") for r in rows)
@@ -242,8 +513,10 @@ def analyze_data(
             if 2 <= len(t_clean) <= 9:
                 chip_counter[t_clean] += 1
         for f in r["tags"]["author_profile"].get("topic_facets", []):
-            axis = (f.get("axis") or "").strip()
-            val = (f.get("value") or "").strip()
+            raw_axis = f.get("axis")
+            raw_val = f.get("value")
+            axis = ("/".join(map(str, raw_axis)) if isinstance(raw_axis, list) else str(raw_axis or "")).strip()
+            val = ("/".join(map(str, raw_val)) if isinstance(raw_val, list) else str(raw_val or "")).strip()
             if axis and val and 2 <= len(val) <= 16:
                 facet_map[axis][val] += 1
 
@@ -290,13 +563,20 @@ def analyze_data(
     comment_alerts: list[dict] = []
     cards: list[dict] = []
 
-    # 立场三极归类（供丝滑渐变条状对抗图：支持 / 中立有条件 / 反对）
+    # 立场三极归类（供丝滑渐变条状对抗图：均锚定当前话题的显式宾语）
+    stance_spec = get_stance_spec(domain)
+    stance_name_map = stance_spec.get("stance_names", {})
+
     def stance_bucket(st: str) -> str:
         if st in ("明确支持/推荐", "有条件支持"):
             return "pro"
         if st in ("明确反对/劝退", "有条件反对/慎选"):
             return "con"
         return "mid"
+
+    def format_stance(row: dict, eff_st: str) -> str:
+        row_spec = get_stance_spec(row["raw"].get("domain", domain))
+        return row_spec.get("stance_names", {}).get(eff_st, stance_name_map.get(eff_st, eff_st))
 
     overall_bar = {"pro": 0, "mid": 0, "con": 0}
     pure_emo_bar = {"pro": 0, "mid": 0, "con": 0}
@@ -307,7 +587,7 @@ def analyze_data(
         "长深度回答 (>900字)": {"pro": 0, "mid": 0, "con": 0, "emo_sum": 0},
     }
 
-    # 第一层：基于 stats_rows 完成全量统计（纯情绪内容始终计入统计，确保分布真实）
+    # 第一层：基于 stats_rows 完成全量统计（纯情绪内容始终计入统计，立场统一锚定宾语）
     for row in stats_rows:
         raw, tags = row["raw"], row["tags"]
         ap = tags["author_profile"]
@@ -315,7 +595,7 @@ def analyze_data(
         cc = tags["comment_crosscheck"]
 
         role = ap["role_type"]
-        stance = ca["stance"]
+        stance = resolve_canonical_stance(row)
         stance_dist[stance] += 1
         role_dist[role] += 1
         comment_dist[cc["comment_signal"]] += 1
@@ -340,6 +620,8 @@ def analyze_data(
         pqi = tags["persona_query_index"]
         text_len = len(raw.get("content_text", ""))
         author_disp = clean_author(raw)
+        eff_st = resolve_canonical_stance(row)
+        disp_st = format_stance(row, eff_st)
         for c in ca.get("atomic_claims", []):
             claims_by_aspect[c["aspect"]].append({
                 "claim": c["claim"],
@@ -376,6 +658,8 @@ def analyze_data(
             "comment_count": raw["comment_count"],
             "text_len": text_len,
             "is_pure_emotion": is_pure_emotion(row),
+            "display_stance": disp_st,
+            "stance_bucket": stance_bucket(eff_st),
             "create_date": raw["create_date"],
             "edit_date": raw["edit_date"],
             "persona_label": pqi["persona_label"],
@@ -417,13 +701,14 @@ def analyze_data(
             if sid in seen_pulse_ids:
                 continue
             seen_pulse_ids.add(sid)
+            eff_p = resolve_canonical_stance(r)
             voice_pulses.append({
                 "kind": bucket_label,
                 "sample_id": sid,
                 "author": clean_author(r["raw"]),
                 "persona_label": r["tags"]["persona_query_index"]["persona_label"],
                 "role": r["tags"]["author_profile"]["role_type"].split("/")[0],
-                "stance": r["tags"]["content_analysis"]["stance"],
+                "stance": format_stance(r, eff_p),
                 "emotion": r["tags"]["content_analysis"]["emotion_level"],
                 "density": r["tags"]["content_analysis"]["info_density"],
                 "summary": r["tags"]["content_analysis"]["one_line_summary"],
@@ -485,14 +770,16 @@ def analyze_data(
     }
 
     folded_ids = {r["raw"]["sample_id"] for r in folded_pure_rows}
-    filtered_preview = [
-        {
+    filtered_preview = []
+    for r in filtered_out[:25]:
+        eff_f = resolve_canonical_stance(r)
+        filtered_preview.append({
             "sample_id": r["raw"]["sample_id"],
             "title": r["raw"]["title"],
             "author": clean_author(r["raw"]),
             "persona_label": r["tags"]["persona_query_index"]["persona_label"],
             "role": r["tags"]["author_profile"]["role_type"],
-            "stance": r["tags"]["content_analysis"]["stance"],
+            "stance": format_stance(r, eff_f),
             "summary": r["tags"]["content_analysis"]["one_line_summary"],
             "interest_bias": r["tags"]["author_profile"]["interest_bias"],
             "authenticity": r["tags"]["content_analysis"]["content_authenticity"],
@@ -501,9 +788,7 @@ def analyze_data(
             "comment_delta": r["tags"]["comment_crosscheck"]["comment_delta"],
             "counted_in_stats": r["raw"]["sample_id"] in folded_ids,
             "url": r["raw"]["url"],
-        }
-        for r in filtered_out[:25]
-    ]
+        })
 
     def to_bar(label: str, d: dict, extra: str = "") -> dict:
         tot = d["pro"] + d["mid"] + d["con"]
@@ -547,17 +832,22 @@ def analyze_data(
     }
 
     canonical_stances = [
-        ("明确支持/推荐", "pro", "明确支持"),
-        ("有条件支持", "pro", "有条件支持"),
-        ("中立权衡/视情况", "mid", "中立权衡"),
-        ("客观陈述/经历分享", "mid", "客观经历"),
-        ("质疑问题前提/转移焦点", "mid", "质疑前提/跑题"),
-        ("有条件反对/慎选", "con", "有条件反对"),
-        ("明确反对/劝退", "con", "明确反对"),
+        ("明确支持/推荐", "pro"),
+        ("有条件支持", "pro"),
+        ("中立权衡/视情况", "mid"),
+        ("客观陈述/经历分享", "mid"),
+        ("质疑问题前提/转移焦点", "mid"),
+        ("有条件反对/慎选", "con"),
+        ("明确反对/劝退", "con"),
     ]
     stance_breakdown = [
-        {"stance": st, "short": short_lbl, "bucket": bk, "count": stance_dist.get(st, 0)}
-        for st, bk, short_lbl in canonical_stances
+        {
+            "stance": st,
+            "short": stance_name_map.get(st, st),
+            "bucket": bk,
+            "count": stance_dist.get(st, 0),
+        }
+        for st, bk in canonical_stances
         if stance_dist.get(st, 0) > 0
     ]
 
@@ -568,7 +858,7 @@ def analyze_data(
     good_cnt = sum(1 for a in comment_alerts if a["credibility"] == "增强可信")
     overall_b = to_bar("全量回答总对抗", overall_bar)
     topic_digest = {
-        "headline": f"共统计 {len(stats_rows)} 条有效回答：支持/有条件支持 {overall_b['pro_pct']}% · 中立/经历 {overall_b['mid_pct']}% · 反对/劝退 {overall_b['con_pct']}%",
+        "headline": f"围绕「{stance_spec['target']}」共统计 {len(stats_rows)} 条：{stance_spec['pro_short']} {overall_b['pro_pct']}% · {stance_spec['mid_short']} {overall_b['mid_pct']}% · {stance_spec['con_short']} {overall_b['con_pct']}%",
         "who_speaks": "主力发声群体：" + ("、".join(top_roles) if top_roles else "暂无"),
         "core_focus": "高频讨论切面：" + (" / ".join(top_aspects) if top_aspects else "暂无"),
         "comment_pulse": f"评论区交叉验证：{good_cnt} 条获同经历印证，{warn_cnt} 条触发打脸/降权预警",
@@ -578,6 +868,7 @@ def analyze_data(
         "total_in_scope": len(base_scope),
         "total_stats": len(stats_rows),
         "total_matched": len(reading_rows),
+        "stance_spec": stance_spec,
         "pure_emotion_stats": pure_emotion_stats,
         "noise_stats": {
             "filtered_total": len(filtered_out),
@@ -593,6 +884,7 @@ def analyze_data(
         "quick_questions": quick_questions,
         "voice_pulses": voice_pulses,
         "confrontation": {
+            "stance_spec": stance_spec,
             "overall": overall_b,
             "stance_breakdown": stance_breakdown,
             "by_role": role_confrontation,
@@ -650,8 +942,10 @@ def ask_persona_query(
             "citations": [],
         }
 
-    stances = Counter(r["tags"]["content_analysis"]["stance"] for r in matched)
-    stance_str = "、".join(f"{k}({v}人)" for k, v in stances.most_common(4))
+    spec = get_stance_spec(domain)
+    s_names = spec.get("stance_names", {})
+    stances = Counter(resolve_canonical_stance(r) for r in matched)
+    stance_str = "、".join(f"{s_names.get(k, k)}({v}人)" for k, v in stances.most_common(4))
     pro_n = sum(v for k, v in stances.items() if k in ("明确支持/推荐", "有条件支持"))
     con_n = sum(v for k, v in stances.items() if k in ("明确反对/劝退", "有条件反对/慎选"))
     mid_n = len(matched) - pro_n - con_n
@@ -669,12 +963,17 @@ def ask_persona_query(
         ca = tags["content_analysis"]
         cc = tags["comment_crosscheck"]
         author_disp = clean_author(raw)
+        eff_st = resolve_canonical_stance(r)
+        row_spec = get_stance_spec(raw.get("domain", domain))
+        disp_st = row_spec.get("stance_names", {}).get(eff_st, s_names.get(eff_st, eff_st))
+        bk = "pro" if eff_st in ("明确支持/推荐", "有条件支持") else ("con" if eff_st in ("明确反对/劝退", "有条件反对/慎选") else "mid")
         citations.append({
             "index": idx,
             "author": author_disp,
             "persona_label": pqi["persona_label"],
             "role": tags["author_profile"]["role_type"].split("/")[0],
-            "stance": ca["stance"],
+            "stance": disp_st,
+            "stance_bucket": bk,
             "density": ca["info_density"],
             "summary": ca["one_line_summary"],
             "conditions": ca.get("conditions", [])[:2],
@@ -685,7 +984,7 @@ def ask_persona_query(
         delta_txt = f" | 评论区补充：{'；'.join(cc['comment_delta'])}" if cc["comment_delta"] else ""
         cond_txt = f" | 成立前提：{'；'.join(ca['conditions'])}" if ca["conditions"] else ""
         evidence_lines.append(
-            f"[{idx}] {pqi['persona_label']}（{author_disp}，立场：{ca['stance']}）：{ca['one_line_summary']}{cond_txt}{delta_txt}"
+            f"[{idx}] {pqi['persona_label']}（{author_disp}，立场：{disp_st}）：{ca['one_line_summary']}{cond_txt}{delta_txt}"
         )
 
     deltas = [d for c in citations for d in c["comment_delta"]][:4]
@@ -696,6 +995,7 @@ def ask_persona_query(
         try:
             prompt = (
                 f"用户提问：{question}\n"
+                f"当前话题锚定命题：{spec['target']}\n"
                 f"已从知乎精准筛选出 {len(matched)} 位符合特征的回答者（立场分布：{stance_str}）。\n"
                 f"请严格基于以下结构化证据，用 150-260 字总结「这类人怎么看、核心共识与分歧是什么、有哪些成立前提、评论区爆出了哪些补充/避坑点」，并在关键结论后用 [1][2] 标注引用编号：\n\n"
                 + "\n".join(evidence_lines)
@@ -719,8 +1019,9 @@ def ask_persona_query(
             return {
                 "answer": data["choices"][0]["message"]["content"],
                 "matched_count": len(matched),
+                "stance_spec": spec,
                 "stance_bar": stance_bar,
-                "stance_summary": [{"stance": k, "count": v} for k, v in stances.most_common()],
+                "stance_summary": [{"stance": s_names.get(k, k), "count": v} for k, v in stances.most_common()],
                 "comment_deltas": deltas,
                 "used_llm": llm_model,
                 "citations": citations,
@@ -729,7 +1030,7 @@ def ask_persona_query(
             pass
 
     lines = [
-        f"共精准定位到 **{len(matched)}** 位符合特征的知乎回答者（展示高干货前 {len(top)} 位），立场分布：**{stance_str}**。",
+        f"围绕「{spec['target']}」，共精准定位到 **{len(matched)}** 位符合特征的知乎回答者（展示高干货前 {len(top)} 位），立场分布：**{stance_str}**。",
         "",
         "**核心观点简并：**",
     ]
@@ -744,8 +1045,9 @@ def ask_persona_query(
     return {
         "answer": "\n".join(lines),
         "matched_count": len(matched),
+        "stance_spec": spec,
         "stance_bar": stance_bar,
-        "stance_summary": [{"stance": k, "count": v} for k, v in stances.most_common()],
+        "stance_summary": [{"stance": s_names.get(k, k), "count": v} for k, v in stances.most_common()],
         "comment_deltas": deltas,
         "used_llm": "structured-engine",
         "citations": citations,

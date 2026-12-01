@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "ZhihuOrthogonalTaggingSchema",
-  "version": "1.1.0",
-  "description": "面向知乎问答的「回答者画像 × 回答观点 × 评论交叉验证」正交精细打标 Schema，支持长回答观点简并、去情绪滤波与「某类特征的人怎么看」定向群体检索。",
+  "version": "1.2.0",
+  "description": "面向知乎问答的「回答者画像 × 锚定宾语立场观点 × 评论交叉验证」正交精细打标 Schema，支持长回答观点简并、阅读折叠纯情绪且统计保真与「某类特征的人怎么看」定向群体检索。",
   "type": "object",
   "required": [
     "author_profile",
@@ -114,6 +114,10 @@
         "atomic_claims"
       ],
       "properties": {
+        "stance_target": {
+          "type": "string",
+          "description": "立场对应的明确宾语或核心命题（例如「购买新能源汽车」「失主应履行5000元尾款约定」「程序员将在10年内被AI淘汰」）。同一问题下的所有回答必须统一锚定同一宾语，避免「支持A」与「反对非A」发生极性漂移。"
+        },
         "stance": {
           "type": "string",
           "enum": [
