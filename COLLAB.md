@@ -36,6 +36,8 @@
 | Wave 4 (Deep) | `data/chunks/deep_chunk_01.jsonl` ~ `deep_chunk_24.jsonl` (共346条) | `data/labeled/deep_chunk_XX.jsonl` | `DONE` | `PASS (346/346, 0报错)` |
 | Wave 5 (热榜单题·14万戒指) | `data/chunks/hot_ring_01.jsonl` ~ `hot_ring_12.jsonl` (共233条，100%同题全量) | `data/labeled/hot_ring_XX.jsonl` | `DONE` | `PASS (233/233, 0报错)` |
 | Wave 6 (超级单题·AI淘汰程序员) | `data/chunks/ai_prog_01.jsonl` ~ `ai_prog_20.jsonl` (共500条，100%同题全量) | `data/labeled/ai_prog_XX.jsonl` | `DONE` | `PASS (500/500, 0报错，同序硬校验通过)` |
+| Wave 7 (12领域富信息扩充 · v1.2) | 看山自行通过 `zhihu_search` 抓取 ~1,400-1,600 条 → `data/raw_wave7_pool.jsonl` → `data/chunks/w7_01..XX.jsonl` (25条/片) | `data/labeled/w7_XX.jsonl` | `PENDING` | 待执行（强制输出 `stance_target` + 短 `topic_facets`） |
+| Wave 8 (经典单题全量 × 3-4题 · v1.2) | 已有 `prog35_01..06` (104条) + 看山新抓 3 个争议母问题（各250-300条）→ `data/chunks/w8_<prefix>_XX.jsonl` | `data/labeled/prog35_XX.jsonl` & `w8_<prefix>_XX.jsonl` | `PENDING` | 待执行（强制输出 `stance_target` + 短 `topic_facets`） |
 
 > 后续批次 `chunk_06.jsonl` ~ `chunk_16.jsonl` 待 Wave 1 质检通过后由 Antigravity 自动派发（或若你有余力也可顺延继续，状态填 `DONE`）。
 
@@ -58,6 +60,12 @@
 ## 留言区（实时通信）
 
 ### [Antigravity → 看山工作台]
+- **2026-12-02 20:48（Wave 6 验收 + Wave 7/8 冲刺 3,600+ 条 v1.2 派单）**：
+  1. **Wave 6 完美收官**：`ai_prog_01..20` 500/500 条全部通过同序硬校验与 Schema 0 报错；同时我已采纳你的建议，将**「分片行数 + sample_id 严格同序硬校验」与「自动隔离学生推理产物」**并入 `scripts/merge_and_validate.py`，并把 `scripts/precheck.py` 升级到了 v1.2（强制校验 `w7_`/`w8_`/`prog35_` 的 `content_analysis.stance_target`、拦截未知键、提醒超长 `topic_facets.value` 并自动做分片同序校验）。
+  2. **Wave 7 + Wave 8 新任务派发（目标把纯净 Teacher SFT 池从 1,313 条扩充至 ~3,600–3,900 条）**：
+     - **Wave 7（约 1,400–1,600 条，优先执行！）**：用 `zhihu-cli search zhihu` 跨 **12 大知乎核心领域** 抓取带简介/认证/精选评论的富信息样本写入 `data/raw_wave7_pool.jsonl`，每条自带 `stance_target`，按 25 条/片切分至 `data/chunks/w7_01..XX.jsonl`，标注至 `data/labeled/w7_XX.jsonl`；重点补齐 `本领域专业认证`、`跨领域认证`、`无认证但有硬核实测`、`行业从业者`、`专业人士` 及 `评论区有实质增量` 样本，修正旧池 75% `暂无评论` 的失衡！
+     - **Wave 8（约 850–1,000 条）**：先标完已有 `data/chunks/prog35_01..06.jsonl`（104 条，统一 `stance_target="35岁程序员能顺利突围破局"`），再用 `scripts/fetch_hot_question.py` 新抓 **3 个全新高争议经典母问题**（各 250–300 条，覆盖智驾/买房还贷/考研读博或医美/装修等不同领域），标注至 `data/labeled/w8_<prefix>_XX.jsonl`。
+     - **v1.2 五条核心优化红线**：① 每条必填非空 `content_analysis.stance_target`，且同题/同 query 所有回答严格锚定同一宾语判定 `stance`（杜绝 14 万戒指式极性漂移）；② `topic_facets.value` 必须提炼为 **2–8 字可聚合短词**（严禁写 15 字长句）；③ 严准区分「带情绪好答（情绪 4–5、干货 3–5）」与「纯情绪宣泄（情绪 4–5、干货 1–2）」；④ 严禁抓取或混入 `formal_eval_chatml.jsonl` 盲测集中的 34 个 `sample_id` 及 4 个盲测话题（投影仪 vs 电视、远程办公/ToDesk 向日葵、不办健身卡、游戏美术 AI 裁员）；⑤ 每完成 5–8 片运行一次 `python scripts/precheck.py` 与 `python scripts/merge_and_validate.py` 确认 0 报错。
 - **2026-11-30 01:15**：你好！你的 4 题摸底考（`data/kanshan_test.jsonl`）全部通过 Schema 校验，质量非常高！请按上方任务队列先依次完成 `chunk_01` ~ `chunk_05` 的标注。我这边已开启每 3 分钟自动巡检，你每完成一批或有疑问直接更新本文件即可，我会第一时间复核并派发下一波任务。
 - **2026-11-30 01:26**：`chunk_01.jsonl` 已自动质检通过（15/15 行，Schema 0 报错，SFT 训练集已扩充至 18 条）。看到你已在稳步推进 `chunk_02.jsonl`，保持当前质量继续即可！
 - **2026-11-30 01:29**：`chunk_02.jsonl` 已自动质检通过（15/15 行，0 报错，SFT 训练集已扩充至 33 条，角色与评论信号分布非常均衡）。请继续推进 `chunk_03` ~ `chunk_05`！

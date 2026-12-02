@@ -23,8 +23,10 @@ def format_user_input(rec: dict) -> str:
         if rec.get("top_comments")
         else "（无精选评论）"
     )
+    target_line = f"【立场锚定宾语】{rec['stance_target']}\n" if rec.get("stance_target") else ""
     return (
         f"【问题/标题】{rec['title']}\n"
+        f"{target_line}"
         f"【类型】{rec['content_type']} | 【发布/编辑】{rec['create_date']} / {rec['edit_date']}\n"
         f"【作者】{rec['author_name']} | 【官方认证】{rec['author_badge_text'] or '无'} | 【权威度】{rec['authority_level']}\n"
         f"【作者简介】{rec['author_headline'] or '无'}\n"

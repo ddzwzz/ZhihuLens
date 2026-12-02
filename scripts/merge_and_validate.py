@@ -29,12 +29,10 @@ def main():
 
     schema = json.loads(Path(args.schema).read_text(encoding="utf-8"))
 
-    # 加载全量原始样本池（兼容 raw_pool_v1 / raw_deep_pool / 所有 single_topic_*.jsonl / raw_samples）
+    # 加载全量原始样本池（自动覆盖所有 data/raw_*.jsonl 与 data/single_topic_*.jsonl）
     raw_map = {}
     pool_files = [
-        Path("data/raw_samples.jsonl"),
-        Path(args.raw_pool),
-        Path("data/raw_deep_pool.jsonl"),
+        *sorted(Path("data").glob("raw_*.jsonl")),
         *sorted(Path("data").glob("single_topic_*.jsonl")),
     ]
     for p in pool_files:
