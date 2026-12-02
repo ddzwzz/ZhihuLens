@@ -1736,6 +1736,13 @@
       border: 1px solid var(--hairline);
       margin-bottom: 7px;
     }
+    .drawer .ans-cond-line {
+      display: block;
+      -webkit-line-clamp: unset;
+      overflow: visible;
+      line-height: 1.55;
+      padding: 7px 11px;
+    }
     .drawer-foot {
       padding: 12px 22px;
       border-top: 1px solid var(--hairline);
@@ -1993,6 +2000,317 @@
     .pk-item:hover { color: var(--ink); }
     .pk-item-persona { font-size: 11.5px; font-weight: 600; color: var(--zhihu); margin-bottom: 2px; display: flex; align-items: center; gap: 6px; }
 
+    /* ========== 五大进阶交互：无感渐进披露样式（含深色模式适配） ========== */
+    /* 1. 话题选择器内置：粘贴知乎链接实时透视条 */
+    .pop-live-box {
+      padding: 8px 8px 10px;
+      margin-bottom: 4px;
+      border-bottom: 1px solid var(--hairline);
+    }
+    .pop-live-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--zhihu);
+      margin-bottom: 6px;
+      padding: 0 2px;
+    }
+    .pop-live-label span.sub { font-weight: 500; color: var(--subtle); }
+    .pop-live-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .pop-live-input {
+      flex: 1;
+      min-width: 0;
+      padding: 7px 10px;
+      border-radius: 9px;
+      border: 1px solid var(--hairline-strong);
+      background: var(--surface-soft);
+      color: var(--ink);
+      font-size: 12px;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
+    }
+    .pop-live-input:focus {
+      background: var(--surface);
+      border-color: var(--zhihu);
+      box-shadow: 0 0 0 3px var(--zhihu-ring);
+    }
+    .pop-live-btn {
+      border: none;
+      background: var(--zhihu);
+      color: #fff;
+      border-radius: 9px;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s, opacity 0.15s;
+    }
+    .pop-live-btn:hover { background: var(--zhihu-deep); }
+    .pop-live-btn:disabled { opacity: 0.6; cursor: wait; }
+    .pop-live-err {
+      display: none;
+      margin-top: 6px;
+      font-size: 11.5px;
+      color: var(--rose);
+      line-height: 1.45;
+      padding: 0 2px;
+    }
+    .pop-live-tag {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--emerald-soft);
+      color: var(--emerald);
+    }
+
+    /* 2. 光谱高赞偏差体检微切换 */
+    .vote-mode-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .micro-seg {
+      display: inline-flex;
+      background: #e9eff8;
+      padding: 2px;
+      border-radius: 999px;
+      gap: 1px;
+    }
+    .micro-seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 3.5px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.16s var(--ease);
+      white-space: nowrap;
+    }
+    .micro-seg-btn:hover { color: var(--ink); }
+    .micro-seg-btn.active {
+      background: #fff;
+      color: var(--zhihu);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.09);
+    }
+    .bias-alert-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--rose-border);
+      background: var(--rose-soft);
+      color: var(--rose);
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+    .bias-alert-pill.calm {
+      border-color: var(--hairline-strong);
+      background: var(--surface);
+      color: var(--muted);
+    }
+    .bias-alert-pill:hover { filter: brightness(0.97); }
+
+    /* 3. 知乎 OAuth 关注圈对比置顶条 */
+    .breakdown-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .oauth-pill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      border: 1px solid var(--hairline-strong);
+      background: var(--surface);
+      color: var(--ink-2);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5.5px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.16s var(--ease);
+      white-space: nowrap;
+    }
+    .oauth-pill-btn:hover { border-color: var(--zhihu-border); color: var(--zhihu); background: var(--zhihu-soft); }
+    .oauth-pill-btn.active {
+      background: var(--zhihu-soft);
+      border-color: var(--zhihu-border);
+      color: var(--zhihu);
+    }
+    .following-pin-card {
+      display: none;
+      margin-bottom: 12px;
+      padding: 12px 14px;
+      border-radius: 13px;
+      background: linear-gradient(90deg, rgba(0, 102, 255, 0.065) 0%, rgba(0, 102, 255, 0.02) 100%);
+      border: 1px solid var(--zhihu-border);
+      animation: fadeSlide 0.2s var(--ease);
+    }
+    .following-pin-card.show { display: block; }
+    .following-pin-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 7px;
+    }
+    .following-pin-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+    .oauth-mode-tag {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 1.5px 7px;
+      border-radius: 6px;
+      background: var(--zhihu);
+      color: #fff;
+    }
+    .oauth-mode-tag.preview {
+      background: rgba(15, 23, 42, 0.08);
+      color: var(--ink-2);
+    }
+    .bubble-gap-pill {
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 1.5px 8.5px;
+      border-radius: 999px;
+      background: var(--amber-soft);
+      border: 1px solid var(--amber-border);
+      color: var(--amber);
+    }
+    .bubble-gap-pill.calm {
+      background: var(--emerald-soft);
+      border-color: var(--emerald-border);
+      color: var(--emerald);
+    }
+    .following-authors {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+    .f-author-chip {
+      border: 1px solid var(--hairline);
+      background: var(--surface);
+      color: var(--ink-2);
+      border-radius: 999px;
+      padding: 2px 9px;
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.14s;
+    }
+    .f-author-chip:hover { border-color: var(--zhihu); color: var(--zhihu); }
+    .following-note { font-size: 11px; color: var(--muted); margin-top: 6px; }
+
+    /* 4. 我的立场匹配 / 条件导航器（折叠嵌入定向群体追问卡） */
+    .ask-head-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .cond-nav-tray {
+      display: none;
+      margin-top: 13px;
+      padding: 13px 15px;
+      border-radius: 13px;
+      background: var(--surface-soft);
+      border: 1px solid var(--hairline-strong);
+      animation: fadeSlide 0.18s var(--ease);
+    }
+    .cond-nav-tray.open { display: block; }
+    .cond-nav-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 9px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .cond-nav-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 5px 0;
+    }
+    .cond-nav-axis {
+      min-width: 78px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--muted);
+      padding-top: 4px;
+      flex-shrink: 0;
+    }
+    .cond-nav-pills { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; }
+    .cond-pill {
+      border: 1px solid var(--hairline-strong);
+      background: var(--surface);
+      color: var(--ink-2);
+      border-radius: 999px;
+      padding: 3.5px 10.5px;
+      font-size: 11.8px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.14s;
+    }
+    .cond-pill:hover { border-color: var(--zhihu); color: var(--zhihu); background: var(--zhihu-soft); }
+    .cond-pill.selected { background: var(--zhihu); border-color: var(--zhihu); color: #fff; font-weight: 600; }
+    .cond-pill span { font-size: 10.5px; opacity: 0.65; margin-left: 3px; }
+    .cond-nav-result {
+      display: none;
+      margin-top: 11px;
+      padding-top: 11px;
+      border-top: 1px dashed var(--hairline-strong);
+    }
+    .cond-nav-result.show { display: block; }
+    .cond-res-summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink);
+      margin-bottom: 8px;
+    }
+    .cond-res-list { display: flex; flex-direction: column; gap: 7px; margin-top: 9px; }
+
+    /* 深色模式增量适配 */
+    [data-theme="dark"] .micro-seg { background: #1e293b; }
+    [data-theme="dark"] .micro-seg-btn.active { background: #0f172a; color: #60a5fa; }
+    [data-theme="dark"] .pop-live-input { background: #0f172a; color: var(--ink); }
+    [data-theme="dark"] .following-pin-card { background: linear-gradient(90deg, rgba(59, 130, 246, 0.15) 0%, rgba(59, 130, 246, 0.05) 100%); }
+    [data-theme="dark"] .oauth-mode-tag.preview { background: rgba(148, 163, 184, 0.2); color: #cbd5e1; }
+    [data-theme="dark"] .cond-nav-tray { background: #0f172a; }
+    [data-theme="dark"] .cond-pill,
+    [data-theme="dark"] .oauth-pill-btn,
+    [data-theme="dark"] .f-author-chip { background: var(--surface); color: var(--ink-2); }
+    [data-theme="dark"] .cond-pill.selected { background: var(--zhihu); color: #fff; }
+
     /* ========== 轻量底部 Toast ========== */
     .toast {
       position: fixed;
@@ -2170,24 +2488,35 @@
       <!-- 下沉瓷白丝滑主对抗光谱 -->
       <div class="spectrum-stage" id="overallBarWrap"></div>
 
-      <!-- 分层群体 / 短中长回答统计拆解 -->
+      <!-- 分层群体 / 短中长回答 / 时间趋势统计拆解 -->
       <div class="breakdown-box">
         <div class="breakdown-head">
           <div>
             <span class="breakdown-title" id="subBarTitle">不同群体立场分化</span>
             <span class="breakdown-sub" id="subBarSub">点击任意群体即可聚焦透视</span>
           </div>
-          <div class="seg-control" role="tablist">
-            <button type="button" class="seg-btn active" id="btnViewRole" role="tab" aria-selected="true">
-              <svg class="ic" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-              按回答者群体
-            </button>
-            <button type="button" class="seg-btn" id="btnViewLen" role="tab" aria-selected="false">
-              <svg class="ic" viewBox="0 0 24 24"><path d="M3 3v18h18"/><rect x="7" y="10" width="3" height="7"/><rect x="12" y="6" width="3" height="11"/><rect x="17" y="13" width="3" height="4"/></svg>
-              短/中/长回答统计
+          <div class="breakdown-controls">
+            <div class="seg-control" role="tablist">
+              <button type="button" class="seg-btn active" id="btnViewRole" role="tab" aria-selected="true">
+                <svg class="ic" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                按回答者群体
+              </button>
+              <button type="button" class="seg-btn" id="btnViewLen" role="tab" aria-selected="false">
+                <svg class="ic" viewBox="0 0 24 24"><path d="M3 3v18h18"/><rect x="7" y="10" width="3" height="7"/><rect x="12" y="6" width="3" height="11"/><rect x="17" y="13" width="3" height="4"/></svg>
+                短/中/长回答统计
+              </button>
+              <button type="button" class="seg-btn" id="btnViewTime" role="tab" aria-selected="false" style="display:none;">
+                <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
+                时间趋势
+              </button>
+            </div>
+            <button type="button" class="oauth-pill-btn" id="oauthCircleBtn" title="对比你关注的知乎答主与全站大盘的立场差异，体检信息茧房">
+              <svg class="ic" viewBox="0 0 24 24" style="width:13.5px;height:13.5px;"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><polyline points="17 11 19 13 23 9"/></svg>
+              <span id="oauthCircleLabel">关注圈对比</span>
             </button>
           </div>
         </div>
+        <div class="following-pin-card" id="followingPinCard"></div>
         <div class="contrast-radar" id="contrastRadar"></div>
         <div class="pk-card" id="pkCard"></div>
         <div class="bars-grid" id="subBarsWrap"></div>
@@ -2201,7 +2530,13 @@
           <svg class="ic" viewBox="0 0 24 24"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>
           定向群体追问
         </span>
-        <span class="ask-sub">按身份特征实时综合「……的人对这个问题的回答是什么？」并附原文溯源</span>
+        <div class="ask-head-right">
+          <span class="ask-sub">按身份特征实时综合「……的人对这个问题的回答是什么？」并附原文溯源</span>
+          <button type="button" class="oauth-pill-btn" id="condNavToggleBtn" style="display:none;" aria-expanded="false" title="勾选符合自身情况的条件标签，找「和我一样的人」怎么选">
+            <svg class="ic" viewBox="0 0 24 24" style="width:13.5px;height:13.5px;"><path d="M4 21v-7"/><path d="M4 10V3"/><path d="M12 21v-9"/><path d="M12 8V3"/><path d="M20 21v-5"/><path d="M20 12V3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+            <span>条件匹配</span>
+          </button>
+        </div>
       </div>
       <div class="ask-input-wrap">
         <svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
@@ -2213,6 +2548,7 @@
         </button>
       </div>
       <div class="quick-asks" id="quickAsksRow"></div>
+      <div class="cond-nav-tray" id="condNavTray"></div>
       <div class="ask-answer" id="askAnswer"></div>
     </section>
 
@@ -2329,6 +2665,10 @@
     let selectedDynamicTags = [];
     let focusedRole = "";
     let barMode = "role";
+    let spectrumMode = "all";
+    let oauthStatus = { configured: false, logged_in: false, mode: "none" };
+    let condNavOpen = false;
+    let selectedCondTags = [];
     let railMode = "auto";
     let poolFilter = "all";
     let campFilter = "";
@@ -2410,10 +2750,11 @@
         const label = isAll ? "全库多领域总览" : (d.is_single ? d.question_title : d.name);
         const sub = isAll ? `跨 ${domainsMeta.length} 个话题与领域的全量透视库` : (d.is_single ? `${d.name.split("·").pop()} · ${d.label_source || ""}` : (d.topics || []).slice(0, 2).join(" · "));
         const cnt = isAll ? totalSamplesMeta : d.count;
+        const liveBadge = d.is_live ? `<span class="pop-live-tag">实时</span>` : "";
         return `
           <button type="button" class="pop-item ${sel}" data-topic="${esc(name)}" role="option" aria-selected="${sel ? 'true' : 'false'}">
             <div class="pop-item-main">
-              <div class="pop-item-name">${esc(label)}</div>
+              <div class="pop-item-name">${liveBadge}${esc(label)}</div>
               ${sub ? `<div class="pop-item-sub">${esc(sub)}</div>` : ""}
             </div>
             <div class="pop-item-meta">
@@ -2423,7 +2764,18 @@
           </button>`;
       };
 
-      let html = "";
+      let html = `
+        <div class="pop-live-box" id="popLiveBox">
+          <div class="pop-live-label">
+            <span>粘贴任意知乎问题链接 · 实时透视</span>
+            <span class="sub">官方 API 即时抓取</span>
+          </div>
+          <div class="pop-live-row">
+            <input type="text" class="pop-live-input" id="liveUrlInput" placeholder="https://www.zhihu.com/question/..." />
+            <button type="button" class="pop-live-btn" id="liveUrlBtn">实时透视</button>
+          </div>
+          <div class="pop-live-err" id="liveUrlErr"></div>
+        </div>`;
       if (singles.length) {
         html += `<div class="pop-group-title">单问题全量透视（覆盖短/中/长全部回答）</div>`;
         html += singles.map(d => itemHtml(d)).join("");
@@ -2435,6 +2787,17 @@
       html += `<div class="pop-group-title">全局视图</div>` + itemHtml({}, true);
       pop.innerHTML = html;
 
+      const liveBox = document.getElementById("popLiveBox");
+      if (liveBox) {
+        liveBox.addEventListener("click", (e) => e.stopPropagation());
+        const inp = document.getElementById("liveUrlInput");
+        const btn = document.getElementById("liveUrlBtn");
+        btn.addEventListener("click", () => submitLiveUrl());
+        inp.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") { e.preventDefault(); submitLiveUrl(); }
+        });
+      }
+
       pop.querySelectorAll(".pop-item").forEach(btn => {
         btn.addEventListener("click", () => {
           const val = btn.getAttribute("data-topic");
@@ -2442,6 +2805,46 @@
           if (val !== currentDomain) onSelectTopic(val);
         });
       });
+    }
+
+    async function submitLiveUrl() {
+      const inp = document.getElementById("liveUrlInput");
+      const btn = document.getElementById("liveUrlBtn");
+      const err = document.getElementById("liveUrlErr");
+      if (!inp || !btn) return;
+      const url = inp.value.trim();
+      if (!url) {
+        err.textContent = "请粘贴知乎问题链接，例如 https://www.zhihu.com/question/397751632";
+        err.style.display = "block";
+        inp.focus();
+        return;
+      }
+      err.style.display = "none";
+      btn.disabled = true;
+      btn.textContent = "拉取中…";
+      try {
+        const res = await fetch("/api/analyze_live_url", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url, limit: 35 }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.detail || "拉取知乎问题失败");
+        }
+        const metaRes = await fetch("/api/meta");
+        const meta = await metaRes.json();
+        domainsMeta = meta.domains || [];
+        totalSamplesMeta = meta.total_samples || 0;
+        setPopoverOpen(false);
+        onSelectTopic(data.domain);
+        showToast(`已实时透视 ${data.count} 条回答 · ${data.title}`);
+      } catch (e) {
+        err.textContent = e.message || "实时拉取失败，请核对链接";
+        err.style.display = "block";
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = "实时透视"; }
+      }
     }
 
     function updateTopicTrigger() {
@@ -2457,7 +2860,10 @@
     function onSelectTopic(val) {
       currentDomain = val;
       selectedDynamicTags = [];
+      selectedCondTags = [];
+      condNavOpen = false;
       focusedRole = "";
+      spectrumMode = "all";
       railMode = "auto";
       poolFilter = "all";
       campFilter = "";
@@ -2467,6 +2873,10 @@
       document.getElementById("queryInput").value = "";
       document.getElementById("askInput").value = "";
       document.getElementById("askAnswer").style.display = "none";
+      const tray = document.getElementById("condNavTray");
+      if (tray) { tray.classList.remove("open"); }
+      const cBtn = document.getElementById("condNavToggleBtn");
+      if (cBtn) { cBtn.classList.remove("active"); cBtn.setAttribute("aria-expanded", "false"); }
       syncPoolFilterUI();
       updateTopicTrigger();
       renderTopicPopover();
@@ -2527,15 +2937,37 @@
       barMode = mode;
       const bRole = document.getElementById("btnViewRole");
       const bLen = document.getElementById("btnViewLen");
+      const bTime = document.getElementById("btnViewTime");
       bRole.classList.toggle("active", mode === "role");
       bLen.classList.toggle("active", mode === "length");
+      if (bTime) bTime.classList.toggle("active", mode === "time");
       bRole.setAttribute("aria-selected", String(mode === "role"));
       bLen.setAttribute("aria-selected", String(mode === "length"));
+      if (bTime) bTime.setAttribute("aria-selected", String(mode === "time"));
       document.getElementById("subBarTitle").textContent =
-        mode === "role" ? "不同群体立场分化" : "短回答与中长回答统计对比";
+        mode === "role" ? "不同群体立场分化" : (mode === "length" ? "短回答与中长回答统计对比" : "立场随时间演化趋势");
       document.getElementById("subBarSub").textContent =
-        mode === "role" ? "点击任意群体即可聚焦透视" : "对比短评与深度长文的立场偏移与情绪热度";
+        mode === "role"
+          ? "点击任意群体即可聚焦透视"
+          : (mode === "length" ? "对比短评与深度长文的立场偏移与情绪热度" : "按发布年份追踪社区共识与分歧的长期漂移");
       if (lastData) renderConfrontation(lastData.confrontation);
+    }
+
+    function syncOAuthBtn() {
+      const btn = document.getElementById("oauthCircleBtn");
+      const lbl = document.getElementById("oauthCircleLabel");
+      if (!btn || !lbl) return;
+      if (oauthStatus.logged_in) {
+        btn.classList.add("active");
+        lbl.textContent = oauthStatus.mode === "oauth"
+          ? `已连知乎 · ${(oauthStatus.user && oauthStatus.user.name) || "我的关注圈"}`
+          : "关注圈对比中";
+        btn.title = oauthStatus.note || "点击退出关注圈对比";
+      } else {
+        btn.classList.remove("active");
+        lbl.textContent = oauthStatus.configured ? "知乎登录·看关注圈" : "关注圈对比";
+        btn.title = oauthStatus.note || "对比你关注的知乎答主与全站大盘的立场差异";
+      }
     }
 
     function switchRailMode(mode) {
@@ -2551,11 +2983,30 @@
 
     /* ========== 主数据拉取与渲染 ========== */
     async function init() {
-      const res = await fetch("/api/meta");
-      const meta = await res.json();
+      const [metaRes, oauthRes] = await Promise.all([
+        fetch("/api/meta"),
+        fetch("/api/oauth/status").catch(() => null),
+      ]);
+      const meta = await metaRes.json();
+      if (oauthRes && oauthRes.ok) {
+        oauthStatus = await oauthRes.json();
+      }
+      syncOAuthBtn();
+
+      const curUrl = new URL(window.location.href);
+      if (curUrl.searchParams.get("oauth") === "ok") {
+        showToast("知乎 OAuth 登录成功，已开启关注圈偏差对比");
+        curUrl.searchParams.delete("oauth");
+        window.history.replaceState(null, "", curUrl.toString());
+      } else if (curUrl.searchParams.get("oauth_error")) {
+        showToast("知乎 OAuth 登录未完成：" + curUrl.searchParams.get("oauth_error"));
+        curUrl.searchParams.delete("oauth_error");
+        window.history.replaceState(null, "", curUrl.toString());
+      }
+
       domainsMeta = meta.domains || [];
       totalSamplesMeta = meta.total_samples || 0;
-      const urlTopic = new URL(window.location.href).searchParams.get("topic");
+      const urlTopic = curUrl.searchParams.get("topic");
       const valid = urlTopic && (urlTopic === "全部" || domainsMeta.some(d => d.name === urlTopic));
       currentDomain = valid ? urlTopic : (domainsMeta.length ? domainsMeta[0].name : "全部");
       updateTopicTrigger();
@@ -2676,13 +3127,26 @@
         banner.style.display = "none";
       }
 
-      // 切换话题时收起旧 PK 面板
+      // 切换话题时收起旧 PK 面板，并按当前话题数据可用性自动控制时间趋势 Tab 与高赞加权开关
       const pkEl = document.getElementById("pkCard");
       if (pkEl) { pkEl.classList.remove("open"); pkEl.innerHTML = ""; }
+      const hasTime = Boolean(data.confrontation && (data.confrontation.by_time || []).length >= 2);
+      const bTime = document.getElementById("btnViewTime");
+      if (bTime) bTime.style.display = hasTime ? "inline-flex" : "none";
+      if (barMode === "time" && !hasTime) {
+        barMode = "role";
+        document.getElementById("btnViewRole").classList.add("active");
+        if (bTime) bTime.classList.remove("active");
+        document.getElementById("subBarTitle").textContent = "不同群体立场分化";
+      }
+      if (spectrumMode === "weighted" && !(data.confrontation && data.confrontation.vote_weighted)) {
+        spectrumMode = "all";
+      }
 
       renderConfrontation(data.confrontation);
       renderDigest(data);
       renderQuickAsks(data.quick_questions || []);
+      renderCondNav(data.decision_conditions || []);
       renderClaims(data.merged_claims || []);
       renderRail(data.comment_alerts || [], data.voice_pulses || []);
       renderDynamicFacets(data.dynamic_facets || []);
@@ -2871,7 +3335,9 @@
 
     function renderConfrontation(conf) {
       if (!conf) return;
-      const ov = conf.overall;
+      const vw = conf.vote_weighted || null;
+      const useWeighted = Boolean(vw && spectrumMode === "weighted");
+      const ov = useWeighted ? vw : conf.overall;
       const sp = conf.stance_spec || {
         target: "核心讨论命题",
         pro_label: "支持 / 推荐目标选项",
@@ -2893,30 +3359,43 @@
         return `<span class="sl-item"><span class="sp-dot ${dotCls}"></span>${esc(s.short)} <b class="num">${s.count}</b></span>`;
       }).join("");
 
-      document.getElementById("overallBarWrap").innerHTML = `
-        <div class="target-anchor-bar">
-          <div class="target-anchor-pill">
-            <span class="target-tag">立场锚定宾语</span>
-            <span>针对「<strong>${esc(sp.target)}</strong>」</span>
-          </div>
+      const unitStr = (n) => useWeighted ? `${Number(n || 0).toLocaleString()} 赞` : `${n} 条`;
+      const rightAnchorHtml = vw
+        ? `
+          <div class="vote-mode-wrap">
+            ${vw.bias_desc ? `<button type="button" class="bias-alert-pill ${vw.significant ? '' : 'calm'}" id="btnBiasToggle" title="点击切换高赞加权口径与全量发声口径对照">${esc(vw.bias_desc)}</button>` : ""}
+            <div class="micro-seg" role="tablist" aria-label="口径切换">
+              <button type="button" class="micro-seg-btn ${!useWeighted ? 'active' : ''}" data-spmode="all">全量发声</button>
+              <button type="button" class="micro-seg-btn ${useWeighted ? 'active' : ''}" data-spmode="weighted">高赞加权</button>
+            </div>
+          </div>`
+        : `
           <div class="target-key-hint">
             <span><i class="sp-dot pro"></i>${esc(sp.pro_short)}</span>
             <span><i class="sp-dot mid"></i>${esc(sp.mid_short)}</span>
             <span><i class="sp-dot con"></i>${esc(sp.con_short)}</span>
+          </div>`;
+
+      document.getElementById("overallBarWrap").innerHTML = `
+        <div class="target-anchor-bar">
+          <div class="target-anchor-pill">
+            <span class="target-tag">立场锚定宾语</span>
+            <span>针对「<strong>${esc(sp.target)}</strong>」${useWeighted ? ` <span class="num" style="font-size:11.5px;color:var(--muted);">· 按 ${vw.voted_count} 条带赞回答共 ${Number(vw.total_votes || 0).toLocaleString()} 赞加权</span>` : ""}</span>
           </div>
+          ${rightAnchorHtml}
         </div>
         <div class="spectrum-kpis">
           <div class="sp-side camp-btn ${campFilter === 'pro' ? 'camp-active-pro' : ''}" data-camp="pro" title="点击筛选证据池只看该阵营">
             <div class="sp-pct pro num">${ov.pro_pct}%</div>
-            <div class="sp-sub num"><span class="sp-dot pro"></span>${esc(sp.pro_label)} · ${ov.pro} 条</div>
+            <div class="sp-sub num"><span class="sp-dot pro"></span>${esc(sp.pro_label)} · ${unitStr(ov.pro)}</div>
           </div>
           <div class="sp-side center camp-btn ${campFilter === 'mid' ? 'camp-active-mid' : ''}" data-camp="mid" title="点击筛选证据池只看该阵营">
             <div class="sp-pct mid num">${ov.mid_pct}%</div>
-            <div class="sp-sub num"><span class="sp-dot mid"></span>${esc(sp.mid_label)} · ${ov.mid} 条</div>
+            <div class="sp-sub num"><span class="sp-dot mid"></span>${esc(sp.mid_label)} · ${unitStr(ov.mid)}</div>
           </div>
           <div class="sp-side right camp-btn ${campFilter === 'con' ? 'camp-active-con' : ''}" data-camp="con" title="点击筛选证据池只看该阵营">
             <div class="sp-pct con num">${ov.con_pct}%</div>
-            <div class="sp-sub num">${esc(sp.con_label)} · ${ov.con} 条<span class="sp-dot con"></span></div>
+            <div class="sp-sub num">${esc(sp.con_label)} · ${unitStr(ov.con)}<span class="sp-dot con"></span></div>
           </div>
         </div>
         <div class="silky-track-wrap">
@@ -2934,6 +3413,23 @@
         </div>
         ${breakdown ? `<div class="stance-legend">${breakdown}</div>` : ""}`;
 
+      document.getElementById("overallBarWrap").querySelectorAll(".micro-seg-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const next = btn.getAttribute("data-spmode");
+          if (next !== spectrumMode) {
+            spectrumMode = next;
+            renderConfrontation(conf);
+          }
+        });
+      });
+      const biasBtn = document.getElementById("btnBiasToggle");
+      if (biasBtn) {
+        biasBtn.addEventListener("click", () => {
+          spectrumMode = spectrumMode === "weighted" ? "all" : "weighted";
+          renderConfrontation(conf);
+        });
+      }
+
       document.getElementById("overallBarWrap").querySelectorAll(".camp-btn").forEach(el => {
         el.addEventListener("click", () => toggleCampFilter(el.getAttribute("data-camp")));
       });
@@ -2942,9 +3438,9 @@
       const tipEl = document.getElementById("spTooltip");
       const sbList = conf.stance_breakdown || [];
       const tipMeta = {
-        pro: { title: `${sp.pro_label} · ${ov.pro_pct}% (${ov.pro}条)`, subs: sbList.filter(x => x.bucket === "pro"), cx: ov.pro_pct / 2 },
-        mid: { title: `${sp.mid_label} · ${ov.mid_pct}% (${ov.mid}条)`, subs: sbList.filter(x => x.bucket === "mid"), cx: ov.pro_pct + ov.mid_pct / 2 },
-        con: { title: `${sp.con_label} · ${ov.con_pct}% (${ov.con}条)`, subs: sbList.filter(x => x.bucket === "con"), cx: ov.pro_pct + ov.mid_pct + ov.con_pct / 2 },
+        pro: { title: `${sp.pro_label} · ${ov.pro_pct}% (${unitStr(ov.pro)})`, subs: sbList.filter(x => x.bucket === "pro"), cx: ov.pro_pct / 2 },
+        mid: { title: `${sp.mid_label} · ${ov.mid_pct}% (${unitStr(ov.mid)})`, subs: sbList.filter(x => x.bucket === "mid"), cx: ov.pro_pct + ov.mid_pct / 2 },
+        con: { title: `${sp.con_label} · ${ov.con_pct}% (${unitStr(ov.con)})`, subs: sbList.filter(x => x.bucket === "con"), cx: ov.pro_pct + ov.mid_pct + ov.con_pct / 2 },
       };
       document.getElementById("overallBarWrap").querySelectorAll(".silky-zone").forEach(zone => {
         const camp = zone.getAttribute("data-camp");
@@ -2959,6 +3455,44 @@
         zone.addEventListener("mouseleave", () => { if (tipEl) tipEl.classList.remove("show"); });
         zone.addEventListener("click", () => toggleCampFilter(camp));
       });
+
+      // 知乎 OAuth「我关注的答主」置顶信息茧房对照卡
+      const fPin = document.getElementById("followingPinCard");
+      const fc = conf.following_circle;
+      if (fPin && barMode === "role" && fc && fc.active) {
+        fPin.classList.add("show");
+        const modeTag = fc.mode === "oauth"
+          ? `<span class="oauth-mode-tag">知乎 OAuth</span>`
+          : `<span class="oauth-mode-tag preview">OAuth 预览态</span>`;
+        const gapCls = fc.significant_bubble ? "" : "calm";
+        const fBg = fc.matched_count > 0 ? buildSilkyGradient(fc.pro_pct, fc.mid_pct, fc.con_pct) : "#e2e8f0";
+        const authorsHtml = (fc.authors || []).length
+          ? `<div class="following-authors">${fc.authors.map(a => `<button type="button" class="f-author-chip" data-sid="${esc(a.sample_id)}">${esc(a.author)} · ${esc(a.stance)}</button>`).join("")}</div>`
+          : "";
+        fPin.innerHTML = `
+          <div class="following-pin-top">
+            <div class="following-pin-left">
+              <span class="sub-bar-name">我关注的答主</span>
+              ${modeTag}
+              <span class="sub-bar-count num">${fc.matched_count} 位同题发言</span>
+              <span class="bubble-gap-pill ${gapCls}">${esc(fc.gap_desc || "")}</span>
+            </div>
+            <div style="display:inline-flex;align-items:center;gap:10px;">
+              ${fc.matched_count > 0 ? `<span class="sub-bar-nums num"><b class="c-pro">${fc.pro_pct}%</b> / ${fc.mid_pct}% / <b class="c-con">${fc.con_pct}%</b></span>` : ""}
+              <button type="button" class="focus-clear" id="btnCloseFollowingPin" style="margin-left:0;">退出对比</button>
+            </div>
+          </div>
+          ${fc.matched_count > 0 ? `<div class="mini-silky" style="background:${fBg};"></div>` : ""}
+          ${authorsHtml}
+          ${fc.note ? `<div class="following-note">${esc(fc.note)}</div>` : ""}`;
+        document.getElementById("btnCloseFollowingPin").addEventListener("click", logoutOAuthCircle);
+        fPin.querySelectorAll(".f-author-chip[data-sid]").forEach(btn => {
+          btn.addEventListener("click", () => openDrawer(btn.getAttribute("data-sid")));
+        });
+      } else if (fPin) {
+        fPin.classList.remove("show");
+        fPin.innerHTML = "";
+      }
 
       // 群体认知反差雷达条（含一键「并排对比 PK」！）
       const radarEl = document.getElementById("contrastRadar");
@@ -2984,13 +3518,27 @@
         radarEl.innerHTML = "";
       }
 
-      // 同步子栏说明，让用户一眼看懂蓝/灰/红对应宾语
-      document.getElementById("subBarSub").textContent =
-        barMode === "role"
-          ? `蓝 ${sp.pro_short} / 灰 ${sp.mid_short} / 红 ${sp.con_short} · 点击任意群体聚焦`
-          : `蓝 ${sp.pro_short} / 灰 ${sp.mid_short} / 红 ${sp.con_short} · 对比短评与长文情绪热度`;
+      // 同步子栏说明，让用户一眼看懂蓝/灰/红对应宾语（时间趋势自动给出首尾年份漂移）
+      let subText = `蓝 ${sp.pro_short} / 灰 ${sp.mid_short} / 红 ${sp.con_short} · 点击任意群体聚焦`;
+      if (barMode === "length") {
+        subText = `蓝 ${sp.pro_short} / 灰 ${sp.mid_short} / 红 ${sp.con_short} · 对比短评与长文情绪热度`;
+      } else if (barMode === "time") {
+        const tl = conf.by_time || [];
+        if (tl.length >= 2) {
+          const first = tl[0], last = tl[tl.length - 1];
+          const dCon = (last.con_pct - first.con_pct).toFixed(1);
+          const dPro = (last.pro_pct - first.pro_pct).toFixed(1);
+          const pickCon = Math.abs(Number(dCon)) >= Math.abs(Number(dPro));
+          const lbl = pickCon ? sp.con_short : sp.pro_short;
+          const delta = pickCon ? dCon : dPro;
+          subText = `${first.label} → ${last.label}：「${lbl}」占比变化 ${Number(delta) >= 0 ? "+" : ""}${delta}%`;
+        } else {
+          subText = "按发布年份追踪立场变化";
+        }
+      }
+      document.getElementById("subBarSub").textContent = subText;
 
-      const list = barMode === "role" ? (conf.by_role || []) : (conf.by_length || []);
+      const list = barMode === "role" ? (conf.by_role || []) : (barMode === "length" ? (conf.by_length || []) : (conf.by_time || []));
       const subWrap = document.getElementById("subBarsWrap");
       if (!list.length) {
         subWrap.innerHTML = `<p style="color:var(--muted);font-size:13px;margin:0;">当前条件下暂无分组数据。</p>`;
@@ -3002,7 +3550,7 @@
         const isFocused = isRole && focusedRole === item.label;
         const shareStr = item.share_pct != null ? ` · ${item.share_pct}%` : "";
         let extraHtml = "";
-        if (!isRole && item.extra) {
+        if (barMode === "length" && item.extra) {
           const avg = Number(item.avg_emotion || 0);
           const eCls = avg >= 3.5 ? "hot" : (avg > 0 && avg <= 2.5 ? "calm" : "");
           extraHtml = `<span class="emo-pill ${eCls} num">${esc(item.extra)}</span>`;
@@ -3523,8 +4071,156 @@
 
     document.getElementById("btnViewRole").addEventListener("click", () => switchBarMode("role"));
     document.getElementById("btnViewLen").addEventListener("click", () => switchBarMode("length"));
+    document.getElementById("btnViewTime").addEventListener("click", () => switchBarMode("time"));
     document.getElementById("btnRailAlerts").addEventListener("click", () => switchRailMode("alerts"));
     document.getElementById("btnRailPulses").addEventListener("click", () => switchRailMode("pulses"));
+
+    /* ========== 知乎 OAuth「我关注的人怎么看」控制 ========== */
+    async function toggleOAuthCircle() {
+      if (oauthStatus.logged_in) {
+        await logoutOAuthCircle();
+        return;
+      }
+      if (oauthStatus.configured) {
+        window.location.href = "/api/oauth/login";
+        return;
+      }
+      const res = await fetch("/api/oauth/demo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enable: true }),
+      });
+      oauthStatus = await res.json();
+      syncOAuthBtn();
+      if (barMode !== "role") switchBarMode("role");
+      showToast("已开启 OAuth 关注圈预览态（配置 App ID 后自动切为本人真实关注列表）");
+      analyze();
+    }
+
+    async function logoutOAuthCircle() {
+      const res = await fetch("/api/oauth/logout", { method: "POST" });
+      oauthStatus = await res.json();
+      syncOAuthBtn();
+      showToast("已退出关注圈对比");
+      analyze();
+    }
+    document.getElementById("oauthCircleBtn").addEventListener("click", toggleOAuthCircle);
+
+    /* ========== 我的立场匹配 / 条件导航器 ========== */
+    function renderCondNav(condGroups) {
+      const toggleBtn = document.getElementById("condNavToggleBtn");
+      const tray = document.getElementById("condNavTray");
+      if (!toggleBtn || !tray) return;
+      if (!condGroups || !condGroups.length) {
+        toggleBtn.style.display = "none";
+        tray.classList.remove("open");
+        tray.innerHTML = "";
+        return;
+      }
+      toggleBtn.style.display = "inline-flex";
+      const rowsHtml = condGroups.map(g => `
+        <div class="cond-nav-row">
+          <div class="cond-nav-axis">${esc(g.axis)}</div>
+          <div class="cond-nav-pills">
+            ${(g.values || []).map(v => {
+              const sel = selectedCondTags.includes(v.value) ? "selected" : "";
+              return `<button type="button" class="cond-pill ${sel}" data-ctag="${esc(v.value)}">${esc(v.value)}<span class="num">${v.count}</span></button>`;
+            }).join("")}
+          </div>
+        </div>`).join("");
+
+      tray.innerHTML = `
+        <div class="cond-nav-head">
+          <span>勾选 1–3 个与你自身情况吻合的条件，直接看「和你一样的人」的立场与代表结论</span>
+          ${selectedCondTags.length ? `<button type="button" class="focus-clear" id="btnClearCondNav" style="margin-left:0;">清空条件</button>` : ""}
+        </div>
+        ${rowsHtml}
+        <div class="cond-nav-result" id="condNavResult"></div>`;
+
+      tray.querySelectorAll(".cond-pill").forEach(btn => {
+        btn.addEventListener("click", () => toggleCondTag(btn.getAttribute("data-ctag")));
+      });
+      const clr = document.getElementById("btnClearCondNav");
+      if (clr) {
+        clr.addEventListener("click", () => {
+          selectedCondTags = [];
+          renderCondNav(condGroups);
+        });
+      }
+      if (selectedCondTags.length) {
+        runConditionMatch();
+      }
+    }
+
+    function toggleCondTag(tag) {
+      const idx = selectedCondTags.indexOf(tag);
+      if (idx >= 0) selectedCondTags.splice(idx, 1);
+      else if (selectedCondTags.length < 3) selectedCondTags.push(tag);
+      else {
+        showToast("最多同时勾选 3 个条件，可取消 1 个后再选");
+        return;
+      }
+      renderCondNav((lastData && lastData.decision_conditions) || []);
+    }
+
+    async function runConditionMatch() {
+      const box = document.getElementById("condNavResult");
+      if (!box) return;
+      if (!selectedCondTags.length) {
+        box.classList.remove("show");
+        box.innerHTML = "";
+        return;
+      }
+      box.classList.add("show");
+      box.innerHTML = `<div style="font-size:12px;color:var(--muted);">正在匹配与你条件重合的回答者…</div>`;
+      const res = await fetch("/api/match_conditions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          domain: currentDomain || "全部",
+          tags: selectedCondTags,
+          hide_pure_emotion: document.getElementById("chkHidePureEmo").checked,
+        }),
+      });
+      const data = await res.json();
+      const sb = data.stance_bar || { pro_pct: 0, mid_pct: 0, con_pct: 0 };
+      const bg = buildSilkyGradient(sb.pro_pct, sb.mid_pct, sb.con_pct);
+      const cites = (data.citations || []).slice(0, 3);
+      box.innerHTML = `
+        <div class="cond-res-summary">
+          <span class="num">${esc(data.summary_line || "")}</span>
+        </div>
+        ${data.matched_count > 0 ? `<div class="mini-silky" style="background:${bg};"></div>` : ""}
+        ${cites.length ? `
+          <div class="cond-res-list">
+            ${cites.map(c => {
+              const stCls = c.stance_bucket === "pro" ? "pro" : c.stance_bucket === "con" ? "con" : "";
+              return `
+                <div class="ask-claim-row clickable" data-sid="${esc(c.sample_id)}">
+                  <div class="ask-claim-main">
+                    <div class="ask-claim-top">
+                      <span class="ask-claim-persona">${esc(c.persona_label)}</span>
+                      <span class="stance-pill ${stCls}">${esc(c.stance)}</span>
+                      <span style="font-size:11px;color:var(--subtle);">命中：${esc((c.matched_tags || []).join(" · "))}</span>
+                    </div>
+                    <div>${esc(c.summary)}</div>
+                  </div>
+                </div>`;
+            }).join("")}
+          </div>` : ""}`;
+      box.querySelectorAll("[data-sid]").forEach(el => {
+        el.addEventListener("click", () => openDrawer(el.getAttribute("data-sid")));
+      });
+    }
+
+    document.getElementById("condNavToggleBtn").addEventListener("click", () => {
+      condNavOpen = !condNavOpen;
+      const tray = document.getElementById("condNavTray");
+      const btn = document.getElementById("condNavToggleBtn");
+      tray.classList.toggle("open", condNavOpen);
+      btn.classList.toggle("active", condNavOpen);
+      btn.setAttribute("aria-expanded", String(condNavOpen));
+    });
 
     function switchClaimsView(mode) {
       claimsView = mode;

@@ -7,6 +7,7 @@
 import json
 import sys
 import urllib.parse
+from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -14,19 +15,49 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import engine  # noqa: E402
 
 STATIC_INDEX = Path(__file__).resolve().parent / "static" / "index.html"
+SID_COOKIE = "zhihulens_sid"
 
 
 class Handler(BaseHTTPRequestHandler):
-    def _send_json(self, obj: dict, status: int = 200):
+    def _get_sid(self) -> str:
+        raw_cookie = self.headers.get("Cookie", "")
+        if not raw_cookie:
+            return ""
+        c = SimpleCookie()
+        try:
+            c.load(raw_cookie)
+        except Exception:
+            return ""
+        m = c.get(SID_COOKIE)
+        return m.value if m else ""
+
+    def _default_redirect_uri(self) -> str:
+        host = self.headers.get("Host") or "127.0.0.1:8000"
+        return f"http://{host}/api/oauth/callback"
+
+    def _send_json(self, obj: dict, status: int = 200, set_sid: str | None = None, clear_sid: bool = False):
         body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
+        if set_sid:
+            self.send_header("Set-Cookie", f"{SID_COOKIE}={set_sid}; Path=/; HttpOnly; SameSite=Lax")
+        elif clear_sid:
+            self.send_header("Set-Cookie", f"{SID_COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax")
         self.end_headers()
         self.wfile.write(body)
 
+    def _redirect(self, location: str, set_sid: str | None = None):
+        self.send_response(302)
+        self.send_header("Location", location)
+        if set_sid:
+            self.send_header("Set-Cookie", f"{SID_COOKIE}={set_sid}; Path=/; HttpOnly; SameSite=Lax")
+        self.end_headers()
+
     def do_GET(self):
         parsed = urllib.parse.urlparse(self.path)
+        sid = self._get_sid()
+
         if parsed.path in ("/", "/index.html"):
             html = STATIC_INDEX.read_bytes()
             self.send_response(200)
@@ -45,6 +76,30 @@ class Handler(BaseHTTPRequestHandler):
             self._send_json(engine.get_answer_detail(qs.get("id", [""])[0]))
             return
 
+        if parsed.path == "/api/oauth/status":
+            self._send_json(engine.oauth_get_status(sid))
+            return
+
+        if parsed.path == "/api/oauth/login":
+            try:
+                auth_url = engine.oauth_build_authorize_url(self._default_redirect_uri())
+                self._redirect(auth_url)
+            except Exception as e:
+                self._send_json({"configured": False, "detail": str(e)}, 400)
+            return
+
+        if parsed.path == "/api/oauth/callback":
+            qs = urllib.parse.parse_qs(parsed.query)
+            code = (qs.get("authorization_code") or qs.get("code") or [""])[0]
+            state = (qs.get("state") or [""])[0]
+            try:
+                new_sid, _ = engine.oauth_handle_callback(code, state, self._default_redirect_uri())
+                self._redirect("/?oauth=ok", set_sid=new_sid)
+            except Exception as e:
+                err_q = urllib.parse.urlencode({"oauth_error": str(e)[:120]})
+                self._redirect(f"/?{err_q}")
+            return
+
         if parsed.path == "/api/analyze":
             qs = urllib.parse.parse_qs(parsed.query)
             def qstr(k, d=""): return qs.get(k, [d])[0]
@@ -60,6 +115,7 @@ class Handler(BaseHTTPRequestHandler):
                 max_emotion=qint("max_emotion", 5),
                 min_density=qint("min_density", 1),
                 only_comment_signal=qbool("only_comment_signal"),
+                session_id=sid,
             )
             self._send_json(res)
             return
@@ -68,6 +124,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         parsed = urllib.parse.urlparse(self.path)
+        sid = self._get_sid()
         length = int(self.headers.get("Content-Length", "0"))
         payload = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
 
@@ -81,6 +138,39 @@ class Handler(BaseHTTPRequestHandler):
                 hide_pure_emotion=bool(payload.get("hide_pure_emotion", True)),
             )
             self._send_json(res)
+            return
+
+        if parsed.path == "/api/match_conditions":
+            res = engine.match_conditions(
+                domain=payload.get("domain", "全部"),
+                tags=payload.get("tags") or [],
+                hide_pure_emotion=bool(payload.get("hide_pure_emotion", True)),
+            )
+            self._send_json(res)
+            return
+
+        if parsed.path == "/api/analyze_live_url":
+            try:
+                res = engine.analyze_live_question(
+                    url_or_id=payload.get("url", ""),
+                    limit=int(payload.get("limit", 35)),
+                )
+                self._send_json(res)
+            except ValueError as e:
+                self._send_json({"detail": str(e)}, 400)
+            except Exception as e:
+                self._send_json({"detail": str(e)}, 502)
+            return
+
+        if parsed.path == "/api/oauth/demo":
+            enable = bool(payload.get("enable", True))
+            new_sid, status = engine.oauth_toggle_demo(sid, enable)
+            self._send_json(status, set_sid=new_sid or None, clear_sid=not enable)
+            return
+
+        if parsed.path == "/api/oauth/logout":
+            status = engine.oauth_logout(sid)
+            self._send_json(status, clear_sid=True)
             return
 
         if parsed.path == "/api/live_search":

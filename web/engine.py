@@ -9,32 +9,51 @@ ZhihuLens 纯 Python 标准库核心引擎（零第三方依赖）：
 import json
 import os
 import re
+import secrets
+import subprocess
 import time
 import urllib.parse
 import urllib.request
 from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 DATA_PATH = ROOT_DIR / "data" / "merged_annotated.jsonl"
+DEFAULT_ZHIHU_CLI = os.environ.get(
+    "ZHIHU_CLI_PATH",
+    r"C:\Users\23534\AppData\Local\ZhihuCLI\current\zhihu-cli.exe",
+)
 
 _CACHE: dict[str, Any] = {"mtime": 0.0, "rows": []}
+# 运行时动态抓题缓存（粘贴任意知乎问题 URL 实时透视后直接并入视图）
+_LIVE_TOPICS: dict[str, list[dict]] = {}
+_LIVE_STANCE_SPECS: dict[str, dict[str, Any]] = {}
+_LIVE_LABEL_SOURCES: dict[str, str] = {}
+# 知乎 OAuth 服务端会话存储（Token 严格留在服务端，浏览器只持随机会话 Cookie）
+_OAUTH_SESSIONS: dict[str, dict[str, Any]] = {}
+_OAUTH_STATES: dict[str, float] = {}
 
 
 def load_dataset() -> list[dict]:
     if not DATA_PATH.exists():
-        return []
-    mtime = DATA_PATH.stat().st_mtime
-    if mtime != _CACHE["mtime"]:
-        rows = []
-        with DATA_PATH.open(encoding="utf-8") as f:
-            for line in f:
-                if line.strip():
-                    rows.append(json.loads(line))
-        _CACHE["mtime"] = mtime
-        _CACHE["rows"] = rows
-    return _CACHE["rows"]
+        base = []
+    else:
+        mtime = DATA_PATH.stat().st_mtime
+        if mtime != _CACHE["mtime"]:
+            rows = []
+            with DATA_PATH.open(encoding="utf-8") as f:
+                for line in f:
+                    if line.strip():
+                        rows.append(json.loads(line))
+            _CACHE["mtime"] = mtime
+            _CACHE["rows"] = rows
+        base = _CACHE["rows"]
+    if not _LIVE_TOPICS:
+        return base
+    live_rows = [r for grp in _LIVE_TOPICS.values() for r in grp]
+    return live_rows + base
 
 
 def build_persona_haystack(row: dict) -> str:
@@ -409,6 +428,8 @@ DEFAULT_STANCE_SPEC: dict[str, Any] = {
 
 
 def get_stance_spec(domain: str) -> dict[str, Any]:
+    if domain in _LIVE_STANCE_SPECS:
+        return _LIVE_STANCE_SPECS[domain]
     return TOPIC_STANCE_SPECS.get(domain, DEFAULT_STANCE_SPEC)
 
 
@@ -460,16 +481,17 @@ def get_meta() -> dict:
         domains_list.append({
             "name": k,
             "count": v,
-            "is_single": is_single,
+            "is_single": is_single or k.startswith("实时透视·"),
+            "is_live": k.startswith("实时透视·"),
             "question_title": top_title,
-            "label_source": STUDENT_LABELED_DOMAINS.get(k, "Teacher 大模型标注"),
+            "label_source": _LIVE_LABEL_SOURCES.get(k, STUDENT_LABELED_DOMAINS.get(k, "Teacher 大模型标注")),
             "topics": topics_by_domain[k],
         })
 
-    # 优先将有体量的单问题全景排在最前（>=15条），其次多领域全景，最后才放极少量试水样本
+    # 优先顺序：实时刚抓取的单题 > 有体量的单问题全景 (>=15条) > 多领域全景 > 极少量试水样本
     domains_list.sort(
         key=lambda d: (
-            2 if (d["is_single"] and d["count"] >= 15) else (1 if d["count"] >= 10 else 0),
+            3 if d.get("is_live") else (2 if (d["is_single"] and d["count"] >= 15) else (1 if d["count"] >= 10 else 0)),
             d["count"],
         ),
         reverse=True,
@@ -496,6 +518,7 @@ def analyze_data(
     max_emotion: int = 5,
     min_density: int = 1,
     only_comment_signal: bool = False,
+    session_id: str = "",
 ) -> dict:
     all_rows = load_dataset()
     # 1) 全集范围（用于对比手动硬筛选掉的条数）
@@ -885,6 +908,110 @@ def analyze_data(
                 }
         contrast_radar = best
 
+    # 4) 高赞偏差体检（全量发声口径 vs 高赞加权口径）
+    vote_weighted = None
+    voted_rows = [r for r in stats_rows if (r["raw"].get("vote_up_count") or 0) > 0]
+    total_votes = sum(r["raw"].get("vote_up_count") or 0 for r in voted_rows)
+    if len(voted_rows) >= 10 and total_votes >= 100:
+        w_counts = {"pro": 0, "mid": 0, "con": 0}
+        for r in voted_rows:
+            bk = stance_bucket(resolve_canonical_stance(r))
+            w_counts[bk] += int(r["raw"].get("vote_up_count") or 0)
+        w_bar = to_bar("高赞加权口径", w_counts)
+        overall_tmp = to_bar("全量", overall_bar)
+        pro_delta = round(w_bar["pro_pct"] - overall_tmp["pro_pct"], 1)
+        mid_delta = round(w_bar["mid_pct"] - overall_tmp["mid_pct"], 1)
+        con_delta = round(w_bar["con_pct"] - overall_tmp["con_pct"], 1)
+        top_delta, top_lbl = max(
+            [
+                (pro_delta, stance_spec["pro_short"]),
+                (con_delta, stance_spec["con_short"]),
+                (mid_delta, stance_spec["mid_short"]),
+            ],
+            key=lambda x: x[0],
+        )
+        bias_gap = max(abs(pro_delta), abs(con_delta), abs(mid_delta))
+        bias_desc = (
+            f"高赞更偏向「{top_lbl}」（+{top_delta:.1f}%）"
+            if top_delta >= 6.0
+            else "高赞与全量发声基本一致"
+        )
+        vote_weighted = {
+            **w_bar,
+            "voted_count": len(voted_rows),
+            "total_votes": total_votes,
+            "pro_delta": pro_delta,
+            "mid_delta": mid_delta,
+            "con_delta": con_delta,
+            "bias_gap": round(bias_gap, 1),
+            "significant": top_delta >= 8.0,
+            "bias_desc": bias_desc,
+        }
+
+    # 5) 立场随时间演化（按年份聚合，自动合并极少早期年份，至少 2 个时段才启用）
+    year_raw: dict[str, dict[str, int]] = defaultdict(lambda: {"pro": 0, "mid": 0, "con": 0})
+    for r in stats_rows:
+        cd = (r["raw"].get("create_date") or "").strip()
+        if len(cd) >= 4 and cd[:4].isdigit():
+            yr = cd[:4]
+            bk = stance_bucket(resolve_canonical_stance(r))
+            year_raw[yr][bk] += 1
+    by_time = []
+    if len(year_raw) >= 2:
+        sorted_yrs = sorted(year_raw.keys())
+        buckets_ordered: list[tuple[str, dict[str, int]]] = []
+        early_acc = {"pro": 0, "mid": 0, "con": 0}
+        early_yrs = []
+        for yr in sorted_yrs:
+            cnt = sum(year_raw[yr].values())
+            if yr < "2024" and cnt < 5:
+                for k in ("pro", "mid", "con"):
+                    early_acc[k] += year_raw[yr][k]
+                early_yrs.append(yr)
+            else:
+                buckets_ordered.append((f"{yr}年", year_raw[yr]))
+        if early_yrs and sum(early_acc.values()) > 0:
+            lbl = f"{early_yrs[-1]}年及以前" if len(early_yrs) > 1 else f"{early_yrs[0]}年"
+            buckets_ordered.insert(0, (lbl, early_acc))
+        if len(buckets_ordered) >= 2:
+            dated_total = sum(sum(d.values()) for _, d in buckets_ordered)
+            for lbl, d in buckets_ordered:
+                tot = sum(d.values())
+                b = to_bar(lbl, d, extra=f"占带时间戳样本 {round(tot / max(1, dated_total) * 100, 1)}%")
+                b["share_pct"] = round(tot / max(1, dated_total) * 100, 1)
+                by_time.append(b)
+
+    # 6) 条件导航器预设维度（复用角色 + 高频分面/人群特征，保证交集匹配率）
+    decision_conditions = []
+    role_opts = [
+        {"value": r["label"], "count": r["total"]}
+        for r in role_confrontation
+        if r["label"] != "身份不明" and r["total"] >= 2
+    ][:5]
+    role_set = {x["value"] for x in role_opts}
+    if role_opts:
+        decision_conditions.append({"axis": "回答者身份", "values": role_opts})
+    for f in dynamic_facets:
+        if len(decision_conditions) >= 3:
+            break
+        if f["axis"] == "高频人群特征" and len(dynamic_facets) > 2:
+            continue
+        vals = [v for v in f["values"] if 2 <= len(v["value"]) <= 10 and v["count"] >= 2 and v["value"] not in role_set][:6]
+        if len(vals) >= 2:
+            decision_conditions.append({"axis": f["axis"], "values": vals})
+    if len(decision_conditions) < 3:
+        skip_meta = {"低互动", "无实证", "参数搬运", "高情绪", "纯情绪", "水文", "广告", "引流"}
+        chip_opts = [
+            {"value": c["tag"], "count": c["count"]}
+            for c in persona_chips
+            if 2 <= len(c["tag"]) <= 8 and c["count"] >= 3 and c["tag"] not in role_set and c["tag"] not in skip_meta
+        ][:6]
+        if len(chip_opts) >= 2:
+            decision_conditions.append({"axis": "细分画像特征", "values": chip_opts})
+
+    # 7) 知乎 OAuth「我关注的人怎么看」（含真实 OAuth 关注列表交集 + 演示预览态）
+    following_circle = compute_following_circle(stats_rows, session_id, stance_spec, overall_bar, to_bar, stance_bucket)
+
     length_confrontation = []
     for lk, ld in length_bars_raw.items():
         tot = ld["pro"] + ld["mid"] + ld["con"]
@@ -959,11 +1086,15 @@ def analyze_data(
         "confrontation": {
             "stance_spec": stance_spec,
             "overall": overall_b,
+            "vote_weighted": vote_weighted,
+            "following_circle": following_circle,
             "stance_breakdown": stance_breakdown,
             "by_role": role_confrontation,
             "by_length": length_confrontation,
+            "by_time": by_time,
             "contrast_radar": contrast_radar,
         },
+        "decision_conditions": decision_conditions,
         "persona_chips": persona_chips,
         "dynamic_facets": dynamic_facets,
         "stance_distribution": dict(stance_dist),
@@ -1155,3 +1286,846 @@ def live_zhihu_search(query: str, count: int = 5) -> dict:
         raise RuntimeError(f"知乎接口返回错误: {payload.get('Message')}")
     items = payload.get("Data", {}).get("Items", []) or []
     return {"query": query, "count": len(items), "items": items}
+
+
+# ==============================================================================
+# 1. 知乎 Hackathon OAuth × 「我关注的人怎么看」（信息茧房体检）
+# ==============================================================================
+def oauth_is_configured() -> bool:
+    return bool(
+        os.environ.get("ZHIHU_OAUTH_APP_ID", "").strip()
+        and os.environ.get("ZHIHU_OAUTH_APP_KEY", "").strip()
+    )
+
+
+def oauth_get_status(session_id: str = "") -> dict:
+    sess = _OAUTH_SESSIONS.get(session_id) if session_id else None
+    configured = oauth_is_configured()
+    if not sess:
+        return {
+            "configured": configured,
+            "logged_in": False,
+            "mode": "none",
+            "user": None,
+            "followees_count": 0,
+            "note": (
+                "已配置知乎 OAuth 凭据，点击登录即可同步本人关注列表"
+                if configured
+                else "当前未配置 ZHIHU_OAUTH_APP_ID/APP_KEY（12月5日组委会发放后填入 .env 即可一键切换真实登录），可先开启预览态体验关注圈偏差对比"
+            ),
+        }
+    return {
+        "configured": configured,
+        "logged_in": True,
+        "mode": sess.get("mode", "preview"),
+        "user": sess.get("user"),
+        "followees_count": len(sess.get("followees", [])),
+        "note": sess.get("note", ""),
+    }
+
+
+def oauth_build_authorize_url(default_redirect_uri: str) -> str:
+    app_id = os.environ.get("ZHIHU_OAUTH_APP_ID", "").strip()
+    if not app_id or not os.environ.get("ZHIHU_OAUTH_APP_KEY", "").strip():
+        raise ValueError("尚未配置 ZHIHU_OAUTH_APP_ID 或 ZHIHU_OAUTH_APP_KEY")
+    redirect_uri = os.environ.get("ZHIHU_OAUTH_REDIRECT_URI", "").strip() or default_redirect_uri
+    state = secrets.token_urlsafe(16)
+    # 清理过期 state（15 分钟）
+    now = time.time()
+    for k in list(_OAUTH_STATES.keys()):
+        if now - _OAUTH_STATES[k] > 900:
+            _OAUTH_STATES.pop(k, None)
+    _OAUTH_STATES[state] = now
+    qs = urllib.parse.urlencode({
+        "redirect_uri": redirect_uri,
+        "app_id": app_id,
+        "response_type": "code",
+        "state": state,
+    })
+    return f"https://openapi.zhihu.com/authorize?{qs}"
+
+
+def _fetch_oauth_followees(access_token: str, max_pages: int = 3) -> list[dict]:
+    secret = os.environ.get("ZHIHU_ACCESS_SECRET", "").strip()
+    if not secret or not access_token:
+        return []
+    followees: list[dict] = []
+    offset = 0
+    for _ in range(max_pages):
+        params = urllib.parse.urlencode({"Offset": offset, "Limit": 50})
+        url = f"https://developer.zhihu.com/api/v1/user/followees?{params}"
+        req = urllib.request.Request(
+            url,
+            headers={
+                "Authorization": f"Bearer {secret}",
+                "X-OAuth-Token": access_token,
+                "X-Request-Timestamp": str(int(time.time())),
+                "Content-Type": "application/json",
+            },
+            method="GET",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                payload = json.loads(resp.read().decode("utf-8"))
+        except Exception:
+            break
+        if payload.get("Code") != 0:
+            break
+        data = payload.get("Data") or {}
+        items = data.get("Items") or []
+        for it in items:
+            name = (it.get("Fullname") or it.get("Name") or "").strip()
+            if name:
+                followees.append({
+                    "name": name,
+                    "headline": (it.get("Headline") or "").strip(),
+                    "url": (it.get("Url") or "").strip(),
+                })
+        paging = data.get("Paging") or {}
+        if paging.get("IsEnd", True) or paging.get("NextOffset") is None:
+            break
+        offset = paging["NextOffset"]
+    return followees
+
+
+def oauth_handle_callback(code: str, state: str, default_redirect_uri: str) -> tuple[str, dict]:
+    if not code:
+        raise ValueError("回调缺少 authorization_code / code 参数")
+    # 遵循官方文档说明：若回传了 state 则校验并销毁；部分知乎回调环境可能省略 state
+    if state and _OAUTH_STATES:
+        if state not in _OAUTH_STATES:
+            raise ValueError("OAuth state 校验失败或已过期，请重新发起登录")
+        _OAUTH_STATES.pop(state, None)
+
+    app_id = os.environ.get("ZHIHU_OAUTH_APP_ID", "").strip()
+    app_key = os.environ.get("ZHIHU_OAUTH_APP_KEY", "").strip()
+    redirect_uri = os.environ.get("ZHIHU_OAUTH_REDIRECT_URI", "").strip() or default_redirect_uri
+    if not app_id or not app_key:
+        raise ValueError("服务端未配置 ZHIHU_OAUTH_APP_ID / ZHIHU_OAUTH_APP_KEY")
+
+    form_body = urllib.parse.urlencode({
+        "app_id": app_id,
+        "app_key": app_key,
+        "grant_type": "authorization_code",
+        "redirect_uri": redirect_uri,
+        "code": code,
+    }).encode("utf-8")
+    token_req = urllib.request.Request(
+        "https://openapi.zhihu.com/access_token",
+        data=form_body,
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+        method="POST",
+    )
+    with urllib.request.urlopen(token_req, timeout=20) as resp:
+        token_payload = json.loads(resp.read().decode("utf-8"))
+    access_token = (
+        token_payload.get("access_token")
+        or (token_payload.get("data") or {}).get("access_token")
+        or ""
+    ).strip()
+    if not access_token:
+        raise RuntimeError(f"换取 access_token 失败：{token_payload.get('message') or token_payload.get('error') or '未知响应'}")
+
+    user_info = {"name": "知乎登录用户", "headline": "", "avatar_url": ""}
+    try:
+        u_req = urllib.request.Request(
+            "https://openapi.zhihu.com/user",
+            headers={"Authorization": f"Bearer {access_token}"},
+            method="GET",
+        )
+        with urllib.request.urlopen(u_req, timeout=15) as u_resp:
+            u_payload = json.loads(u_resp.read().decode("utf-8"))
+        u_data = u_payload.get("data") if isinstance(u_payload.get("data"), dict) else u_payload
+        user_info["name"] = (u_data.get("name") or u_data.get("fullname") or "知乎登录用户").strip()
+        user_info["headline"] = (u_data.get("headline") or "").strip()
+        user_info["avatar_url"] = (u_data.get("avatar_url") or u_data.get("avatar") or "").strip()
+    except Exception:
+        pass
+
+    followees = _fetch_oauth_followees(access_token, max_pages=3)
+    sid = secrets.token_urlsafe(24)
+    _OAUTH_SESSIONS[sid] = {
+        "mode": "oauth",
+        "access_token": access_token,  # 严格仅存于服务端内存，永不下发浏览器
+        "user": user_info,
+        "followees": followees,
+        "followee_names": {f["name"].lower() for f in followees},
+        "created_at": time.time(),
+        "note": f"已通过知乎 OAuth 实时同步你关注的 {len(followees)} 位答主",
+    }
+    return sid, oauth_get_status(sid)
+
+
+def oauth_logout(session_id: str) -> dict:
+    # 严格清除会话，绝不静默回退到 Access Secret
+    if session_id:
+        _OAUTH_SESSIONS.pop(session_id, None)
+    return oauth_get_status("")
+
+
+def oauth_toggle_demo(session_id: str, enable: bool) -> tuple[str, dict]:
+    if not enable:
+        if session_id:
+            _OAUTH_SESSIONS.pop(session_id, None)
+        return "", oauth_get_status("")
+    sid = session_id or secrets.token_urlsafe(24)
+    _OAUTH_SESSIONS[sid] = {
+        "mode": "preview",
+        "user": {
+            "name": "一线科技圈订阅视角",
+            "headline": "OAuth 预览态（模拟关注行业从业者与专业答主）",
+            "avatar_url": "",
+        },
+        "followees": [],
+        "followee_names": set(),
+        "created_at": time.time(),
+        "note": "OAuth 预览态：模拟关注「行业从业者/专业人士」高干货答主，配置 App ID 后自动切换为你本人的真实关注列表",
+    }
+    return sid, oauth_get_status(sid)
+
+
+def compute_following_circle(
+    stats_rows: list[dict],
+    session_id: str,
+    stance_spec: dict[str, Any],
+    overall_bar: dict[str, int],
+    to_bar,
+    stance_bucket,
+) -> dict | None:
+    sess = _OAUTH_SESSIONS.get(session_id) if session_id else None
+    if not sess:
+        return None
+    mode = sess.get("mode", "preview")
+    matched: list[dict] = []
+
+    if mode == "oauth":
+        names = sess.get("followee_names") or set()
+        for r in stats_rows:
+            aname = (r["raw"].get("author_name") or "").strip().lower()
+            if aname and aname in names:
+                matched.append(r)
+    else:
+        # 预览态：诚实按确定性规则筛选具名「行业从业者/专业人士/高干货一线亲历者」作为模拟关注圈，直观呈现信息茧房偏移量
+        preferred = []
+        fallback = []
+        for r in stats_rows:
+            aname = (r["raw"].get("author_name") or "").strip()
+            if not aname or aname.startswith("知乎匿名") or aname.startswith("知乎答主_") or aname == "知乎用户":
+                continue
+            role = r["tags"]["author_profile"]["role_type"].split("/")[0]
+            den = r["tags"]["content_analysis"].get("info_density", 3)
+            if role in ("行业从业者", "专业人士") and den >= 3:
+                preferred.append(r)
+            elif role == "一线亲历者" and den >= 4:
+                fallback.append(r)
+        pool = preferred if len(preferred) >= 4 else (preferred + fallback)
+        if not pool:
+            pool = [r for r in stats_rows if r["tags"]["content_analysis"].get("info_density", 3) >= 4]
+        matched = pool[:24]
+
+    overall_b = to_bar("全站大盘", overall_bar)
+    if not matched:
+        return {
+            "active": True,
+            "mode": mode,
+            "user_name": (sess.get("user") or {}).get("name", "知乎用户"),
+            "followees_total": len(sess.get("followees", [])),
+            "matched_count": 0,
+            "label": "我关注的答主",
+            "total": 0,
+            "pro": 0, "mid": 0, "con": 0,
+            "pro_pct": 0.0, "mid_pct": 0.0, "con_pct": 0.0,
+            "gap_desc": "你关注的答主暂未在本话题下公开发言",
+            "significant_bubble": False,
+            "authors": [],
+            "note": sess.get("note", ""),
+        }
+
+    f_counts = {"pro": 0, "mid": 0, "con": 0}
+    authors_preview = []
+    s_names = stance_spec.get("stance_names", {})
+    for r in matched:
+        eff = resolve_canonical_stance(r)
+        bk = stance_bucket(eff)
+        f_counts[bk] += 1
+        if len(authors_preview) < 8:
+            authors_preview.append({
+                "sample_id": r["raw"]["sample_id"],
+                "author": clean_author(r["raw"]),
+                "role": r["tags"]["author_profile"]["role_type"].split("/")[0],
+                "stance": s_names.get(eff, eff),
+                "bucket": bk,
+            })
+
+    f_bar = to_bar("我关注的答主", f_counts)
+    pro_delta = round(f_bar["pro_pct"] - overall_b["pro_pct"], 1)
+    mid_delta = round(f_bar["mid_pct"] - overall_b["mid_pct"], 1)
+    con_delta = round(f_bar["con_pct"] - overall_b["con_pct"], 1)
+    top_delta, top_lbl = max(
+        [
+            (pro_delta, stance_spec["pro_short"]),
+            (con_delta, stance_spec["con_short"]),
+            (mid_delta, stance_spec["mid_short"]),
+        ],
+        key=lambda x: x[0],
+    )
+    max_gap = max(abs(pro_delta), abs(con_delta), abs(mid_delta))
+    if top_delta < 6.0:
+        gap_desc = "关注圈立场与全站大盘基本一致，暂无明显信息茧房"
+    else:
+        gap_desc = f"关注圈比全站更偏向「{top_lbl}」（+{top_delta:.1f}%）"
+
+    return {
+        **f_bar,
+        "active": True,
+        "mode": mode,
+        "user_name": (sess.get("user") or {}).get("name", "知乎用户"),
+        "followees_total": len(sess.get("followees", [])) if mode == "oauth" else len(matched),
+        "matched_count": len(matched),
+        "pro_delta": pro_delta,
+        "mid_delta": mid_delta,
+        "con_delta": con_delta,
+        "max_gap": round(max_gap, 1),
+        "significant_bubble": top_delta >= 10.0,
+        "gap_desc": gap_desc,
+        "authors": authors_preview,
+        "note": sess.get("note", ""),
+    }
+
+
+# ==============================================================================
+# 2. 「我的立场匹配 / 条件导航器」（帮决策者找到与自身条件重合的回答者）
+# ==============================================================================
+def match_conditions(
+    domain: str,
+    tags: list[str],
+    hide_pure_emotion: bool = True,
+) -> dict:
+    clean_tags = []
+    for t in (tags or []):
+        s = str(t).strip()
+        if s and s not in clean_tags:
+            clean_tags.append(s)
+    clean_tags = clean_tags[:5]
+
+    rows = load_dataset()
+    scoped = filter_rows(rows, domain=domain)
+    spec = get_stance_spec(domain)
+    s_names = spec.get("stance_names", {})
+
+    if not clean_tags:
+        return {
+            "selected_tags": [],
+            "matched_count": 0,
+            "exact_count": 0,
+            "using_exact": False,
+            "stance_spec": spec,
+            "stance_bar": {"pro": 0, "mid": 0, "con": 0, "pro_pct": 0.0, "mid_pct": 0.0, "con_pct": 0.0},
+            "summary_line": "请至少勾选 1 个与你自身情况相符的条件标签",
+            "citations": [],
+        }
+
+    exact_roles = {"自媒体", "行业从业者", "一线亲历者", "专业人士", "旁观者", "潜在决策者", "身份不明"}
+    scored: list[tuple[int, int, int, list[str], dict]] = []
+    for r in scoped:
+        raw, tg = r["raw"], r["tags"]
+        role_short = tg["author_profile"]["role_type"].split("/")[0]
+        ca = tg["content_analysis"]
+        hay = (
+            build_persona_haystack(r)
+            + " "
+            + " ".join(ca.get("conditions") or [])
+            + " "
+            + (ca.get("one_line_summary") or "")
+            + " "
+            + (raw.get("content_text") or "")[:320]
+        ).lower()
+        hit_tags = []
+        for t in clean_tags:
+            if t in exact_roles:
+                if role_short == t:
+                    hit_tags.append(t)
+            elif t.lower() in hay:
+                hit_tags.append(t)
+        if hit_tags:
+            scored.append((len(hit_tags), ca.get("info_density", 3), raw.get("vote_up_count", 0), hit_tags, r))
+
+    scored.sort(key=lambda x: (x[0], x[1], x[2]), reverse=True)
+    exact_items = [x for x in scored if x[0] == len(clean_tags)]
+    use_exact = len(clean_tags) > 1 and len(exact_items) >= 3
+    stat_pool = [x[4] for x in (exact_items if use_exact else scored)]
+
+    def sbk(st: str) -> str:
+        if st in ("明确支持/推荐", "有条件支持"):
+            return "pro"
+        if st in ("明确反对/劝退", "有条件反对/慎选"):
+            return "con"
+        return "mid"
+
+    counts = {"pro": 0, "mid": 0, "con": 0}
+    for r in stat_pool:
+        counts[sbk(resolve_canonical_stance(r))] += 1
+    tot = len(stat_pool)
+    if tot:
+        pro_p = round(counts["pro"] / tot * 100, 1)
+        con_p = round(counts["con"] / tot * 100, 1)
+        mid_p = round(max(0.0, 100.0 - pro_p - con_p), 1)
+    else:
+        pro_p = mid_p = con_p = 0.0
+    stance_bar = {**counts, "pro_pct": pro_p, "mid_pct": mid_p, "con_pct": con_p}
+
+    display_pool = exact_items if use_exact else scored
+    citations = []
+    for _, _, _, h_tags, r in display_pool:
+        if hide_pure_emotion and is_pure_emotion(r) and len(display_pool) > 4:
+            continue
+        raw, tg = r["raw"], r["tags"]
+        eff = resolve_canonical_stance(r)
+        ca = tg["content_analysis"]
+        citations.append({
+            "sample_id": raw["sample_id"],
+            "author": clean_author(raw),
+            "persona_label": tg["persona_query_index"]["persona_label"],
+            "role": tg["author_profile"]["role_type"].split("/")[0],
+            "stance": s_names.get(eff, eff),
+            "stance_bucket": sbk(eff),
+            "density": ca["info_density"],
+            "summary": ca["one_line_summary"],
+            "conditions": (ca.get("conditions") or [])[:2],
+            "matched_tags": h_tags,
+            "url": raw["url"],
+        })
+        if len(citations) >= 5:
+            break
+
+    tags_disp = " + ".join(f"「{t}」" for t in clean_tags)
+    if tot == 0:
+        summary_line = f"当前话题下暂无同时命中 {tags_disp} 的回答，可尝试取消 1 个条件放宽范围。"
+    elif use_exact:
+        summary_line = f"精准找到 {len(exact_items)} 位同时满足 {tags_disp} 的回答者：{spec['pro_short']} {pro_p}% · {spec['mid_short']} {mid_p}% · {spec['con_short']} {con_p}%"
+    elif len(clean_tags) > 1:
+        summary_line = f"完全命中全部条件仅 {len(exact_items)} 位，已按相关度放宽至 {tot} 位（命中任一条件）：{spec['pro_short']} {pro_p}% · {spec['mid_short']} {mid_p}% · {spec['con_short']} {con_p}%"
+    else:
+        summary_line = f"命中 {tags_disp} 的回答者共 {tot} 位：{spec['pro_short']} {pro_p}% · {spec['mid_short']} {mid_p}% · {spec['con_short']} {con_p}%"
+
+    return {
+        "selected_tags": clean_tags,
+        "matched_count": len(scored),
+        "exact_count": len(exact_items),
+        "using_exact": use_exact,
+        "stance_spec": spec,
+        "stance_bar": stance_bar,
+        "summary_line": summary_line,
+        "citations": citations,
+    }
+
+
+# ==============================================================================
+# 3. 「粘贴任意知乎问题 URL 现场透视」（官方 API 实时抓取 + 快速结构化标注）
+# ==============================================================================
+def _clean_zhihu_text(text: str) -> str:
+    s = re.sub(r"<[^>]+>", "", text or "")
+    s = re.sub(r"\s+", " ", s).strip()
+    return s
+
+
+def _fetch_question_answers_official(question_url: str, limit: int = 35) -> list[dict]:
+    secret = os.environ.get("ZHIHU_ACCESS_SECRET", "").strip()
+    limit = min(max(limit, 5), 50)
+    if secret:
+        params = urllib.parse.urlencode({"QuestionUrl": question_url, "Offset": 0, "Limit": limit})
+        api_url = f"https://developer.zhihu.com/api/v1/content/question_answers?{params}"
+        req = urllib.request.Request(
+            api_url,
+            headers={
+                "Authorization": f"Bearer {secret}",
+                "X-Request-Timestamp": str(int(time.time())),
+                "Content-Type": "application/json",
+            },
+            method="GET",
+        )
+        with urllib.request.urlopen(req, timeout=25) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        if payload.get("Code") != 0:
+            raise RuntimeError(f"知乎开放平台接口报错：{payload.get('Message') or payload.get('Code')}")
+        return (payload.get("Data") or {}).get("Items") or []
+
+    cli = Path(DEFAULT_ZHIHU_CLI)
+    if cli.exists():
+        cmd = [str(cli), "question", "answers", "--question-url", question_url, "--offset", "0", "--limit", str(limit)]
+        proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", timeout=30, check=False)
+        raw_out = (proc.stdout or proc.stderr or "").strip()
+        try:
+            payload = json.loads(raw_out) if raw_out.startswith("{") else {}
+        except Exception:
+            payload = {}
+        if proc.returncode != 0 or payload.get("Code", -1) != 0:
+            msg = payload.get("Message") or raw_out[:180] or "未知错误"
+            if "not found" in msg.lower() or "invalid" in msg.lower():
+                raise RuntimeError("未找到该知乎问题或链接无效，请核对知乎问题 URL（例如 https://www.zhihu.com/question/397751632）。")
+            raise RuntimeError(f"知乎开放平台返回错误：{msg}")
+        return (payload.get("Data") or {}).get("Items") or []
+
+    raise ValueError("服务端未配置 ZHIHU_ACCESS_SECRET，且本机未找到 zhihu-cli，无法实时拉取知乎问题。")
+
+
+def _fetch_zhihu_search_official(query: str, count: int = 10) -> list[dict]:
+    if not query.strip():
+        return []
+    secret = os.environ.get("ZHIHU_ACCESS_SECRET", "").strip()
+    if secret:
+        try:
+            return live_zhihu_search(query, count=count).get("items", [])
+        except Exception:
+            return []
+    cli = Path(DEFAULT_ZHIHU_CLI)
+    if cli.exists():
+        try:
+            cmd = [str(cli), "search", "zhihu", "--query", query, "--count", str(min(max(count, 1), 10))]
+            proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", timeout=20, check=False)
+            if proc.returncode == 0 and proc.stdout.strip():
+                payload = json.loads(proc.stdout)
+                if payload.get("Code") == 0:
+                    return (payload.get("Data") or {}).get("Items") or []
+        except Exception:
+            return []
+    return []
+
+
+def _infer_live_stance_spec(title: str) -> dict[str, Any]:
+    clean_t = re.sub(r"\s*[-–—]\s*知乎\s*$", "", title).strip()
+    clean_t = clean_t.rstrip("？?！!。 ")
+    short_target = clean_t[:26] + ("…" if len(clean_t) > 26 else "")
+    return {
+        "target": short_target or "当前知乎问题核心命题",
+        "pro_label": "正向支持 / 肯定命题",
+        "pro_short": "支持/肯定",
+        "mid_label": "中立权衡 / 客观经历 / 视情况",
+        "mid_short": "中立/权衡",
+        "con_label": "反对质疑 / 劝退否定",
+        "con_short": "反对/劝退",
+        "stance_names": {
+            "明确支持/推荐": "明确支持/肯定",
+            "有条件支持": "有条件认同",
+            "中立权衡/视情况": "中立权衡",
+            "客观陈述/经历分享": "客观经历分享",
+            "质疑问题前提/转移焦点": "质疑问题前提",
+            "有条件反对/慎选": "有条件反对/慎选",
+            "明确反对/劝退": "明确反对/劝退",
+        },
+    }
+
+
+def _heuristic_tag_live_answer(raw: dict, target_title: str) -> dict:
+    """零 Key 极速结构化预标引擎（毫秒级），供无 LLM 端点时即刻完成正交透视。"""
+    text = raw.get("content_text", "")
+    author = raw.get("author_name", "")
+    hl = (raw.get("author_headline") or "") + " " + (raw.get("author_badge_text") or "")
+    blob = f"{hl} {text[:600]}"
+    length = len(text)
+
+    # 1. 角色推断
+    role_type = "旁观者/普通网友"
+    exp_depth = "轻度了解/道听途说"
+    interest_bias = "无明显利益冲突"
+    if any(k in hl for k in ("律师", "医生", "教授", "博士", "研究员", "架构师", "主治", "法律", "金融", "经济")):
+        role_type = "专业人士/学者/律师/医生"
+        exp_depth = "多年资深/专业背景"
+    elif any(k in hl for k in ("测评", "自媒体", "博主", "MCN", "公众号", "关注", "专栏", "带货")) or any(
+        k in text for k in ("点击下方卡片", "领券", "私信我", "评论区置顶", "限时优惠")
+    ):
+        role_type = "自媒体/测评/营销号"
+        interest_bias = "利益相关/软文引流嫌疑"
+        exp_depth = "有一定实践/阶段性经验"
+    elif any(k in blob for k in ("从业", "程序员", "工程师", "HR", "研发", "运营", "产品经理", "工厂", "一线", "业内", "公司干了", "做了十年")):
+        role_type = "行业从业者/内部视角"
+        exp_depth = "多年资深/专业背景" if any(k in blob for k in ("十年", "8年", "资深", "总监", "经理")) else "有一定实践/阶段性经验"
+    elif any(k in text[:350] for k in ("我自己", "亲身经历", "我买了", "我刚", "开了三年", "干了", "我家", "去年我", "本人")):
+        role_type = "一线亲历者/当事人"
+        exp_depth = "深度一线亲历"
+    elif any(k in text[:250] for k in ("准备买", "打算", "纠结", "想问", "观望")):
+        role_type = "潜在决策者/观望者"
+        exp_depth = "无直接经验/纯推演"
+    elif not author or author.startswith("知乎答主_"):
+        role_type = "身份不明"
+
+    # 2. 立场与条件推断
+    pro_hits = sum(1 for k in ("值得", "推荐", "支持", "必须", "赞成", "肯定会", "没错", "真香", "强烈建议", "利大于弊", "必然") if k in text)
+    con_hits = sum(1 for k in ("后悔", "劝退", "别买", "不值得", "反对", "不会", "不可能", "坑", "智商税", "千万别", "没必要", "骗局", "纯属") if k in text)
+    cond_hits = sum(1 for k in ("如果", "前提", "看情况", "取决于", "除非", "适合", "分人", "视情况", "预算", "一方面") if k in text)
+    question_premise = any(k in text[:180] for k in ("先问是不是", "伪命题", "偷换概念", "题主想多了", "问法有问题"))
+
+    if question_premise and abs(pro_hits - con_hits) <= 1:
+        stance = "质疑问题前提/转移焦点"
+    elif con_hits >= pro_hits + 2:
+        stance = "有条件反对/慎选" if cond_hits >= 2 else "明确反对/劝退"
+    elif pro_hits >= con_hits + 2:
+        stance = "有条件支持" if cond_hits >= 2 else "明确支持/推荐"
+    elif con_hits > pro_hits:
+        stance = "有条件反对/慎选"
+    elif pro_hits > con_hits:
+        stance = "有条件支持"
+    elif cond_hits >= 2:
+        stance = "中立权衡/视情况"
+    else:
+        stance = "客观陈述/经历分享"
+
+    # 3. 情绪烈度 & 信息干货度
+    excl = text.count("！") + text.count("!") + text.count("？") + text.count("?")
+    rant_cues = sum(1 for k in ("笑死", "搞笑", "傻逼", "离谱", "无语", "垃圾", "恶心", "扯淡", "脑残", "纯纯", "活该") if k in text)
+    emotion = 2
+    if rant_cues >= 2 or excl >= 6:
+        emotion = 5
+    elif rant_cues >= 1 or excl >= 3:
+        emotion = 4
+    elif excl >= 1 or stance in ("明确反对/劝退", "明确支持/推荐"):
+        emotion = 3
+
+    has_numbers = len(re.findall(r"\d+(?:\.\d+)?[%万千元块年个月小时公里]", text))
+    has_structure = any(m in text for m in ("第一", "第二", "1.", "1、", "首先", "其次", "总结"))
+    density = 2
+    if length >= 500 and (has_numbers >= 2 or has_structure):
+        density = 5
+    elif length >= 280 or (length >= 160 and (has_numbers >= 1 or has_structure)):
+        density = 4
+    elif length >= 110:
+        density = 3
+    elif length < 55:
+        density = 1
+
+    # 4. 一句话核心总结 & 条件提取
+    sents = [s.strip() for s in re.split(r"[。！？\n]+", text) if len(s.strip()) >= 8]
+    summary = (sents[0] if sents else text)[:58].strip()
+    if len(summary) == 58:
+        summary += "…"
+    conditions = []
+    for s in sents[:6]:
+        if any(k in s for k in ("如果", "前提", "适合", "预算", "除非", "只有")) and 8 <= len(s) <= 45:
+            conditions.append(s)
+        if len(conditions) >= 2:
+            break
+
+    # 5. 切面观点提取
+    aspect_rules = [
+        ("成本与性价比", ("钱", "贵", "便宜", "成本", "价格", "预算", "费用", "工资", "收入")),
+        ("长期体验与风险", ("长期", "风险", "后悔", "坑", "耐用", "保值", "衰退", "稳定")),
+        ("技术与能力壁垒", ("技术", "能力", "AI", "工具", "专业", "效率", "替代", "核心")),
+        ("规则与权责边界", ("法律", "合同", "规则", "公平", "道德", "政策", "制度")),
+        ("实际使用场景", ("场景", "上班", "通勤", "家庭", "孩子", "城市", "行业", "公司")),
+    ]
+    aspect = "核心观点"
+    for asp_name, kws in aspect_rules:
+        if any(k in text for k in kws):
+            aspect = asp_name
+            break
+    claim_pol = "正面" if stance in ("明确支持/推荐", "有条件支持") else ("负面" if stance in ("明确反对/劝退", "有条件反对/慎选") else "条件/中立")
+
+    # 6. 评论区交叉印证
+    comments = raw.get("top_comments") or []
+    c_sig = "暂无评论"
+    c_cred = "无明显影响"
+    c_delta: list[str] = []
+    if comments:
+        c_blob = " ".join(comments)
+        if any(k in c_blob for k in ("胡说", "假", "瞎说", "不对", "打脸", "错", "洗地", "广告")):
+            c_sig = "质疑/反驳/打脸"
+            c_cred = "提示核查/降权"
+            c_delta = [comments[0][:48]]
+        elif any(k in c_blob for k in ("同感", "确实", "我也", "真实", "赞同", "一模一样")):
+            c_sig = "补充印证/同经历共鸣"
+            c_cred = "增强可信"
+            c_delta = [comments[0][:48]]
+        else:
+            c_sig = "常规互动/无实质增量"
+
+    role_short = role_type.split("/")[0]
+    kw_tags = [role_short, aspect]
+    for cand in ("一线", "资深", "成本", "风险", "实测", "预算", "长期", "技术", "行业"):
+        if cand in text and cand not in kw_tags and len(kw_tags) < 5:
+            kw_tags.append(cand)
+
+    return {
+        "author_profile": {
+            "role_type": role_type,
+            "domain_fit": "直接相关" if role_short in ("一线亲历者", "行业从业者", "专业人士") else "泛相关/跨界",
+            "interest_bias": interest_bias,
+            "experience_depth": exp_depth,
+            "demographics_and_context": [hl.strip()[:18]] if hl.strip() else [],
+            "topic_facets": [{"axis": "关注切面", "value": aspect}],
+        },
+        "content_analysis": {
+            "stance_target": target_title[:30],
+            "stance": stance,
+            "emotion_level": emotion,
+            "info_density": density,
+            "content_authenticity": "模板化/参数搬运/软文感" if interest_bias != "无明显利益冲突" else "真实个人表达",
+            "one_line_summary": summary or "暂缺摘要",
+            "atomic_claims": [{"aspect": aspect, "claim": summary or text[:40], "polarity": claim_pol}],
+            "conditions": conditions,
+            "caveats_or_pitfalls": [],
+        },
+        "comment_crosscheck": {
+            "comment_signal": c_sig,
+            "comment_delta": c_delta,
+            "credibility_adjustment": c_cred,
+        },
+        "persona_query_index": {
+            "persona_label": f"{role_short}（{aspect}视角）",
+            "searchable_tags": kw_tags,
+        },
+    }
+
+
+def _llm_tag_live_answer(raw: dict, target_title: str, llm_base: str, llm_key: str, llm_model: str) -> dict | None:
+    prompt = (
+        f"请对以下知乎回答输出严格 JSON（不要 markdown 代码块），锚定立场宾语：「{target_title}」。\n"
+        f"必须包含 author_profile(role_type, domain_fit, interest_bias, experience_depth, demographics_and_context, topic_facets), "
+        f"content_analysis(stance_target, stance, emotion_level[1-5], info_density[1-5], content_authenticity, one_line_summary, atomic_claims[{{aspect,claim,polarity}}], conditions, caveats_or_pitfalls), "
+        f"comment_crosscheck(comment_signal, comment_delta, credibility_adjustment), persona_query_index(persona_label, searchable_tags)。\n"
+        f"stance 仅限：明确支持/推荐|有条件支持|中立权衡/视情况|客观陈述/经历分享|质疑问题前提/转移焦点|有条件反对/慎选|明确反对/劝退。\n"
+        f"role_type 仅限：一线亲历者/当事人|行业从业者/内部视角|专业人士/学者/律师/医生|自媒体/测评/营销号|潜在决策者/观望者|旁观者/普通网友|身份不明。\n\n"
+        f"作者：{raw.get('author_name','')} | 简介：{raw.get('author_headline','')}\n"
+        f"正文：{raw.get('content_text','')[:900]}\n"
+        f"评论：{' / '.join((raw.get('top_comments') or [])[:3])}"
+    )
+    body = {
+        "model": llm_model,
+        "temperature": 0.1,
+        "messages": [
+            {"role": "system", "content": "你是严谨的知乎正交标注模型，只输出合法 JSON 对象。"},
+            {"role": "user", "content": prompt},
+        ],
+    }
+    try:
+        req = urllib.request.Request(
+            llm_base.rstrip("/") + "/chat/completions",
+            data=json.dumps(body).encode("utf-8"),
+            headers={"Content-Type": "application/json", "Authorization": f"Bearer {llm_key}"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=25) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        content = data["choices"][0]["message"]["content"].strip()
+        m = re.search(r"\{[\s\S]*\}", content)
+        if not m:
+            return None
+        parsed = json.loads(m.group(0))
+        if "author_profile" in parsed and "content_analysis" in parsed and "persona_query_index" in parsed:
+            parsed.setdefault("comment_crosscheck", {"comment_signal": "暂无评论", "comment_delta": [], "credibility_adjustment": "无明显影响"})
+            return parsed
+    except Exception:
+        return None
+    return None
+
+
+def analyze_live_question(url_or_id: str, limit: int = 35) -> dict:
+    raw_in = (url_or_id or "").strip()
+    m = re.search(r"zhihu\.com/question/(\d+)", raw_in)
+    if m:
+        qid = m.group(1)
+    elif re.fullmatch(r"\d{6,15}", raw_in):
+        qid = raw_in
+    else:
+        raise ValueError("请输入有效的知乎问题链接，例如 https://www.zhihu.com/question/397751632")
+
+    q_url = f"https://www.zhihu.com/question/{qid}"
+    qa_items = _fetch_question_answers_official(q_url, limit=min(max(limit, 10), 45))
+    if not qa_items:
+        raise RuntimeError("未从知乎接口获取到该问题下的有效回答摘要，请确认问题链接是否正确。")
+
+    # 尝试通过站内搜索补充问题标题、高赞作者简介与精选评论
+    search_enriched: dict[str, dict] = {}
+    inferred_title = ""
+    first_snip = _clean_zhihu_text(qa_items[0].get("Summary") or "")[:24]
+    for q_try in [qid, first_snip]:
+        if not q_try:
+            continue
+        s_items = _fetch_zhihu_search_official(q_try, count=10)
+        for it in s_items:
+            u = str(it.get("Url") or "")
+            t = _clean_zhihu_text(it.get("Title") or "")
+            cid = str(it.get("ContentID") or "")
+            if f"/question/{qid}" in u or cid in {str(x.get("ContentToken") or "") for x in qa_items}:
+                if t and not inferred_title:
+                    inferred_title = t
+                if cid:
+                    search_enriched[cid] = it
+        if inferred_title:
+            break
+
+    clean_title = re.sub(r"\s*[-–—]\s*知乎\s*$", "", inferred_title).strip() if inferred_title else f"知乎问题 #{qid}"
+    short_dom_title = clean_title[:12] + ("…" if len(clean_title) > 12 else "")
+    domain_name = f"实时透视·{short_dom_title}"
+
+    raw_records: list[dict] = []
+    seen_tokens: set[str] = set()
+    for it in qa_items:
+        token = str(it.get("ContentToken") or "").strip()
+        summary = _clean_zhihu_text(it.get("Summary") or "")
+        if not token or not summary or token in seen_tokens:
+            continue
+        seen_tokens.add(token)
+        rich = search_enriched.get(token) or {}
+        comments = [
+            _clean_zhihu_text(c.get("Content") or "")
+            for c in (rich.get("CommentInfoList") or [])
+            if c.get("Content")
+        ][:5]
+        edit_ts = rich.get("EditTime")
+        c_date = time.strftime("%Y-%m-%d", time.localtime(edit_ts)) if isinstance(edit_ts, (int, float)) and edit_ts > 0 else ""
+        content_full = _clean_zhihu_text(rich.get("ContentText") or "")
+        raw_records.append({
+            "sample_id": f"LiveQ{qid}_Ans_{token}",
+            "domain": domain_name,
+            "query": clean_title,
+            "title": clean_title,
+            "content_type": it.get("ContentType") or "Answer",
+            "url": it.get("Url") or f"{q_url}/answer/{token}",
+            "author_name": (rich.get("AuthorName") or f"知乎答主_{token[-4:]}").strip(),
+            "author_headline": (rich.get("AuthorHeadline") or "").strip(),
+            "author_badge_text": (rich.get("AuthorBadgeText") or "").strip(),
+            "authority_level": str(rich.get("AuthorityLevel") or ""),
+            "vote_up_count": int(rich.get("VoteUpCount") or 0),
+            "comment_count": int(rich.get("CommentCount") or 0),
+            "create_date": c_date,
+            "edit_date": c_date,
+            "content_text": content_full if len(content_full) > len(summary) else summary,
+            "top_comments": comments,
+        })
+
+    if not raw_records:
+        raise RuntimeError("拉取到的回答内容均为空，暂时无法透视该问题。")
+
+    llm_key = os.environ.get("LLM_API_KEY", "").strip()
+    llm_base = os.environ.get("LLM_BASE_URL", "").strip()
+    llm_model = os.environ.get("LLM_MODEL", "").strip()
+
+    def tag_one(rec: dict) -> dict:
+        tags = None
+        if llm_key and llm_base and llm_model:
+            tags = _llm_tag_live_answer(rec, clean_title, llm_base, llm_key, llm_model)
+        if tags is None:
+            tags = _heuristic_tag_live_answer(rec, clean_title)
+        return {"raw": rec, "tags": tags}
+
+    if llm_key and llm_base and llm_model:
+        with ThreadPoolExecutor(max_workers=6) as ex:
+            tagged_rows = list(ex.map(tag_one, raw_records))
+        lbl_source = f"实时大模型标注 ({llm_model})"
+    else:
+        tagged_rows = [tag_one(r) for r in raw_records]
+        lbl_source = "实时快速结构化引擎（配置 LLM_API_KEY 自动切换大模型精标）"
+
+    _LIVE_TOPICS[domain_name] = tagged_rows
+    _LIVE_STANCE_SPECS[domain_name] = _infer_live_stance_spec(clean_title)
+    _LIVE_LABEL_SOURCES[domain_name] = lbl_source
+
+    return {
+        "domain": domain_name,
+        "question_id": qid,
+        "question_url": q_url,
+        "title": clean_title,
+        "count": len(tagged_rows),
+        "enriched_count": len(search_enriched),
+        "label_source": lbl_source,
+    }
