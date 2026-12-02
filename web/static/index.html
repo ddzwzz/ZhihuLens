@@ -51,6 +51,114 @@
       --ease: cubic-bezier(0.22, 1, 0.36, 1);
     }
 
+    /* ========== 护眼深夜蓝黑模式（知乎午夜质感） ========== */
+    [data-theme="dark"] {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-soft: #162033;
+      --surface-recessed: #0f172a;
+      --ink: #f1f5f9;
+      --ink-2: #cbd5e1;
+      --muted: #94a3b8;
+      --subtle: #64748b;
+      --hairline: rgba(148, 163, 184, 0.13);
+      --hairline-strong: rgba(148, 163, 184, 0.22);
+
+      --zhihu: #3b82f6;
+      --zhihu-deep: #2563eb;
+      --zhihu-soft: rgba(59, 130, 246, 0.16);
+      --zhihu-border: rgba(59, 130, 246, 0.36);
+      --zhihu-ring: rgba(59, 130, 246, 0.25);
+
+      --rose: #fb7185;
+      --rose-soft: rgba(244, 63, 94, 0.14);
+      --rose-border: rgba(251, 113, 133, 0.3);
+
+      --emerald: #34d399;
+      --emerald-soft: rgba(16, 185, 129, 0.14);
+      --emerald-border: rgba(52, 211, 153, 0.3);
+
+      --amber: #fbbf24;
+      --amber-soft: rgba(245, 158, 11, 0.14);
+      --amber-border: rgba(251, 191, 36, 0.3);
+
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+      --shadow-card: 0 2px 10px rgba(0, 0, 0, 0.28), 0 12px 32px -12px rgba(0, 0, 0, 0.45);
+      --shadow-hover: 0 6px 18px rgba(0, 0, 0, 0.4), 0 14px 32px -12px rgba(59, 130, 246, 0.22);
+      --shadow-popover: 0 18px 44px -6px rgba(0, 0, 0, 0.65), 0 2px 8px rgba(0, 0, 0, 0.35);
+    }
+    [data-theme="dark"] body {
+      background-image:
+        radial-gradient(960px 360px at 50% -110px, rgba(59, 130, 246, 0.14), transparent 72%),
+        radial-gradient(rgba(148, 163, 184, 0.07) 1px, transparent 1px);
+    }
+    [data-theme="dark"] .topbar { background: rgba(11, 17, 32, 0.84); }
+    [data-theme="dark"] .topic-trigger,
+    [data-theme="dark"] .btn,
+    [data-theme="dark"] .pure-switch,
+    [data-theme="dark"] .source-link,
+    [data-theme="dark"] .aspect-card,
+    [data-theme="dark"] .ans-card,
+    [data-theme="dark"] .rail-card,
+    [data-theme="dark"] .q-chip,
+    [data-theme="dark"] .f-tag,
+    [data-theme="dark"] .contrast-chip,
+    [data-theme="dark"] .ask-input-wrap,
+    [data-theme="dark"] .ask-answer,
+    [data-theme="dark"] .noise-item,
+    [data-theme="dark"] .f-item input[type="text"],
+    [data-theme="dark"] .drawer,
+    [data-theme="dark"] .kbd { background: var(--surface); color: var(--ink); }
+    [data-theme="dark"] .topic-popover,
+    [data-theme="dark"] .filter-drawer { background: rgba(17, 24, 39, 0.97); }
+    [data-theme="dark"] .hero-card { box-shadow: var(--shadow-card); }
+    [data-theme="dark"] .spectrum-stage { background: linear-gradient(180deg, #131c31 0%, #0f172a 100%); border-color: rgba(59, 130, 246, 0.2); }
+    [data-theme="dark"] .silky-track-outer { background: #1e293b; }
+    [data-theme="dark"] .ask-card { background: linear-gradient(180deg, #111827 0%, #131d33 100%); }
+    [data-theme="dark"] .ask-ans-head { background: linear-gradient(90deg, rgba(59, 130, 246, 0.15) 0%, rgba(59, 130, 246, 0.06) 100%); }
+    [data-theme="dark"] .seg-control { background: #1e293b; }
+    [data-theme="dark"] .seg-btn.active { background: #0f172a; color: #f8fafc; }
+    [data-theme="dark"] .seg-cnt,
+    [data-theme="dark"] .pop-cnt,
+    [data-theme="dark"] .stance-pill,
+    [data-theme="dark"] .mtag,
+    [data-theme="dark"] .emo-pill,
+    [data-theme="dark"] .rail-tag { background: #1e293b; color: #cbd5e1; }
+    [data-theme="dark"] .stance-pill.pro,
+    [data-theme="dark"] .rail-tag.blue { background: var(--zhihu-soft); color: #60a5fa; }
+    [data-theme="dark"] .stance-pill.con,
+    [data-theme="dark"] .rail-tag.warn { background: var(--rose-soft); color: #fb7185; }
+    [data-theme="dark"] .rail-tag.good { background: var(--emerald-soft); color: #34d399; }
+    [data-theme="dark"] .rail-tag.amber { background: var(--amber-soft); color: #fbbf24; }
+    [data-theme="dark"] .pure-switch .sw-track { background: #334155; }
+    [data-theme="dark"] .pure-switch.active { background: var(--zhihu); border-color: var(--zhihu); color: #fff; }
+    [data-theme="dark"] .pure-switch.active .sw-track { background: rgba(255, 255, 255, 0.3); }
+    [data-theme="dark"] .rail-card.warn { background: linear-gradient(90deg, rgba(244, 63, 94, 0.14) 0%, #111827 42%); }
+    [data-theme="dark"] .rail-card.good { background: linear-gradient(90deg, rgba(16, 185, 129, 0.14) 0%, #111827 42%); }
+    [data-theme="dark"] .rail-card.pulse-deep { background: linear-gradient(90deg, rgba(59, 130, 246, 0.14) 0%, #111827 42%); }
+    [data-theme="dark"] .rail-card.pulse-emo { background: linear-gradient(90deg, rgba(245, 158, 11, 0.14) 0%, #111827 42%); }
+    [data-theme="dark"] .rail-fade { background: linear-gradient(180deg, rgba(17, 24, 39, 0) 0%, rgba(17, 24, 39, 0.98) 100%); }
+    [data-theme="dark"] .drawer-text.clamped::after { background: linear-gradient(180deg, rgba(17, 24, 39, 0), #111827); }
+    [data-theme="dark"] .clash-col.pro { background: linear-gradient(180deg, rgba(59, 130, 246, 0.12) 0%, #111827 100%); }
+    [data-theme="dark"] .clash-col.con { background: linear-gradient(180deg, rgba(244, 63, 94, 0.12) 0%, #111827 100%); }
+    [data-theme="dark"] .cond-banner { color: #fcd34d; }
+    [data-theme="dark"] .ans-delta { color: #fda4af; }
+    [data-theme="dark"] .ans-delta.good { color: #6ee7b7; }
+    [data-theme="dark"] .dot { background: #334155; }
+    [data-theme="dark"] .kpi-icon.slate { background: #1e293b; color: #cbd5e1; }
+    [data-theme="dark"] .role-avatar.r-pro { background: rgba(59, 130, 246, 0.2); color: #93c5fd; }
+    [data-theme="dark"] .role-avatar.r-first { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; }
+    [data-theme="dark"] .role-avatar.r-media { background: rgba(244, 63, 94, 0.2); color: #fda4af; }
+    [data-theme="dark"] .role-avatar.r-watch { background: #1e293b; color: #cbd5e1; }
+    [data-theme="dark"] .sp-side.camp-btn:hover,
+    [data-theme="dark"] .sp-side.camp-btn.camp-active-pro,
+    [data-theme="dark"] .sp-side.camp-btn.camp-active-mid,
+    [data-theme="dark"] .sp-side.camp-btn.camp-active-con { background: rgba(30, 41, 59, 0.9); }
+    [data-theme="dark"] .savings-bar { background: linear-gradient(90deg, rgba(16, 185, 129, 0.16) 0%, rgba(16, 185, 129, 0.07) 100%); color: #a7f3d0; }
+    [data-theme="dark"] .pk-card { background: #131c31; }
+    [data-theme="dark"] .pk-col { background: #111827; }
+    [data-theme="dark"] .sp-tooltip { background: rgba(15, 23, 42, 0.96); border-color: rgba(148, 163, 184, 0.26); color: #f8fafc; }
+
     * { box-sizing: border-box; }
     html { scroll-behavior: smooth; }
     body {
@@ -1343,9 +1451,13 @@
 
     .ans-summary {
       font-size: 13.2px;
-      line-height: 1.65;
+      line-height: 1.62;
       color: var(--ink-2);
       margin: 0;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
     }
     .ans-cond-line {
       font-size: 11.8px;
@@ -1353,15 +1465,23 @@
       background: var(--amber-soft);
       border-radius: 7px;
       padding: 5px 9px;
+      display: -webkit-box;
+      -webkit-line-clamp: 1;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
     }
     .ans-delta {
       font-size: 12px;
-      line-height: 1.55;
-      padding: 8px 11px;
+      line-height: 1.5;
+      padding: 7px 10px;
       border-radius: 9px;
       background: var(--rose-soft);
       color: #9f1239;
       border: 1px solid var(--rose-border);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
     }
     .ans-delta.good { background: var(--emerald-soft); color: #065f46; border-color: var(--emerald-border); }
 
@@ -1741,6 +1861,157 @@
     .claim-item.clickable:hover { color: var(--ink); }
     .ask-claim-row.clickable { cursor: pointer; transition: border-color 0.15s, background 0.15s; }
     .ask-claim-row.clickable:hover { border-color: var(--zhihu-border); background: #f4f8ff; }
+
+    /* ========== 顶栏主题切换圆钮 ========== */
+    .icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      border: 1px solid var(--hairline-strong);
+      background: var(--surface);
+      color: var(--ink-2);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      outline: none;
+      transition: all 0.18s var(--ease);
+      flex-shrink: 0;
+    }
+    .icon-btn:hover { border-color: var(--zhihu-border); color: var(--zhihu); background: var(--zhihu-soft); }
+    .hero-meta-actions { display: inline-flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+
+    /* ========== 第 4 格纯情绪 KPI 可点击核查 ========== */
+    .kpi-cell.clickable-kpi { cursor: pointer; transition: background 0.16s; }
+    .kpi-cell.clickable-kpi:hover { background: var(--rose-soft); }
+    .kpi-sub-hint {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* ========== 光谱交互式分段热区与悬浮浮标 ========== */
+    .silky-track-wrap { position: relative; }
+    .silky-hit-zones {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      z-index: 4;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .silky-zone {
+      height: 100%;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .silky-zone.dimmed { background: rgba(255, 255, 255, 0.42); }
+    [data-theme="dark"] .silky-zone.dimmed { background: rgba(11, 17, 32, 0.56); }
+    .sp-tooltip {
+      position: absolute;
+      top: calc(100% + 9px);
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.92);
+      color: #f8fafc;
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 12px;
+      line-height: 1.5;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.15s var(--ease), transform 0.15s var(--ease);
+      z-index: 30;
+      box-shadow: 0 10px 26px -6px rgba(15, 23, 42, 0.35);
+    }
+    .sp-tooltip.show { opacity: 1; }
+    .sp-tooltip-sub { font-size: 11px; color: #94a3b8; margin-top: 2px; }
+
+    /* ========== 群体并排 PK 对比面板 ========== */
+    .contrast-chip.pk-primary {
+      background: var(--zhihu);
+      border-color: var(--zhihu);
+      color: #fff;
+    }
+    .contrast-chip.pk-primary:hover { background: var(--zhihu-deep); color: #fff; }
+    .pk-card {
+      display: none;
+      margin-bottom: 14px;
+      padding: 15px 16px;
+      border-radius: 14px;
+      background: var(--surface-soft);
+      border: 1px solid var(--zhihu-border);
+      animation: fadeSlide 0.2s var(--ease);
+    }
+    .pk-card.open { display: block; }
+    .pk-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 11px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .pk-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    @media (max-width: 720px) { .pk-grid { grid-template-columns: 1fr; } }
+    .pk-col {
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      border-radius: 11px;
+      padding: 12px 14px;
+    }
+    .pk-col-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .pk-item {
+      font-size: 12.5px;
+      line-height: 1.55;
+      color: var(--ink-2);
+      padding: 7px 0;
+      border-top: 1px dashed var(--hairline);
+      cursor: pointer;
+    }
+    .pk-item:first-of-type { border-top: none; padding-top: 2px; }
+    .pk-item:hover { color: var(--ink); }
+    .pk-item-persona { font-size: 11.5px; font-weight: 600; color: var(--zhihu); margin-bottom: 2px; display: flex; align-items: center; gap: 6px; }
+
+    /* ========== 轻量底部 Toast ========== */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 26px;
+      transform: translateX(-50%) translateY(16px);
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 9px 18px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      box-shadow: 0 12px 30px -6px rgba(15, 23, 42, 0.4);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.22s var(--ease);
+      z-index: 260;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
   </style>
 </head>
 <body>
@@ -1786,6 +2057,10 @@
         <button type="button" class="btn" id="filterToggleBtn" aria-expanded="false">
           <svg class="ic" viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="7" y1="12" x2="17" y2="12"/><line x1="10" y1="18" x2="14" y2="18"/></svg>
           <span>精细筛选</span>
+        </button>
+        <button type="button" class="icon-btn" id="themeToggleBtn" title="切换浅色 / 护眼深色模式" aria-label="切换浅色或深色模式">
+          <svg class="ic" id="themeIconMoon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          <svg class="ic" id="themeIconSun" viewBox="0 0 24 24" style="display:none;"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
         </button>
       </div>
     </div>
@@ -1839,10 +2114,16 @@
           <span class="scope-pill"><span class="scope-dot"></span><span id="heroBadge">单问题全量透视</span></span>
           <span class="engine-pill" id="labelSourcePill" title="该话题结构化标签的生成来源">Teacher 大模型标注</span>
         </div>
-        <a class="source-link" id="heroSourceLink" href="#" target="_blank" rel="noopener" style="display:none;">
-          <span>查看知乎原问题</span>
-          <svg class="ic" viewBox="0 0 24 24" style="width:13px;height:13px;"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
-        </a>
+        <div class="hero-meta-actions">
+          <button type="button" class="source-link" id="shareInsightBtn" title="复制当前话题速读摘要与直达深链" style="cursor:pointer;">
+            <svg class="ic" viewBox="0 0 24 24" style="width:13px;height:13px;"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+            <span>分享洞察</span>
+          </button>
+          <a class="source-link" id="heroSourceLink" href="#" target="_blank" rel="noopener" style="display:none;">
+            <span>查看知乎原问题</span>
+            <svg class="ic" viewBox="0 0 24 24" style="width:13px;height:13px;"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
+          </a>
+        </div>
       </div>
 
       <h1 class="hero-title" id="heroTitle">正在加载知乎问题全景...</h1>
@@ -1876,11 +2157,12 @@
             <div class="kpi-val num" id="kpiDeep">--</div>
           </div>
         </div>
-        <div class="kpi-cell" title="高情绪(≥4)且低信息密度(≤2)的纯情绪宣泄，折叠阅读时依然计入全景统计">
+        <div class="kpi-cell clickable-kpi" id="kpiPureEmoCell" title="点击核查已折叠的纯情绪发声（仍完整计入全景统计）">
           <span class="kpi-icon rose"><svg class="ic" viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg></span>
           <div class="kpi-body">
             <div class="kpi-label">纯情绪发声（计入统计）</div>
             <div class="kpi-val num c-rose" id="kpiPureEmo">--</div>
+            <div class="kpi-sub-hint" id="kpiPureEmoHint"></div>
           </div>
         </div>
       </div>
@@ -1907,6 +2189,7 @@
           </div>
         </div>
         <div class="contrast-radar" id="contrastRadar"></div>
+        <div class="pk-card" id="pkCard"></div>
         <div class="bars-grid" id="subBarsWrap"></div>
       </div>
     </section>
@@ -2018,6 +2301,7 @@
 
   <!-- 顶部细进度条 -->
   <div class="top-progress" id="topProgress"></div>
+  <div class="toast" id="toast"></div>
 
   <!-- 回答详情侧抽屉 -->
   <div class="drawer-mask" id="drawerMask"></div>
@@ -2358,42 +2642,43 @@
       document.getElementById("kpiDeep").innerHTML = `${kpi.high_density_count ?? 0}<small>条</small>`;
       document.getElementById("kpiPureEmo").innerHTML = `${kpi.pure_emotion_pct ?? 0}%<small>${kpi.pure_emotion_count ?? 0} 条</small>`;
 
-      // 折叠纯情绪 & 手动筛除战报条
+      // 折叠纯情绪信息内嵌进 KPI #4（释放首屏 56px 呼吸感）；顶部绿条仅在手动精细筛选时按需浮现
       const ns = data.noise_stats || {};
       const pe = data.pure_emotion_stats || {};
       const badge = document.getElementById("pureBadge");
       const banner = document.getElementById("savingsBanner");
       const foldedN = ns.folded_pure_emotion || 0;
       const hardN = ns.hard_filtered_total || 0;
+      const sp = data.stance_spec || (data.confrontation && data.confrontation.stance_spec) || {};
+      const proS = sp.pro_short || "支持";
+      const midS = sp.mid_short || "中立";
+      const conS = sp.con_short || "反对";
 
+      const emoHint = document.getElementById("kpiPureEmoHint");
       if (foldedN > 0) {
         badge.textContent = `-${foldedN}`;
         badge.classList.add("show");
+        const keptGood = pe.passionate_good_kept || 0;
+        emoHint.textContent = keptGood > 0
+          ? `阅读已折叠 · 留${keptGood}条带情绪好答 ↗`
+          : `阅读区已折叠 · 点击核查 ↗`;
       } else {
         badge.classList.remove("show");
+        emoHint.textContent = (kpi.pure_emotion_count || 0) > 0 ? "当前阅读区已展开" : "暂无纯情绪宣泄";
       }
 
-      if (foldedN > 0 || hardN > 0) {
+      if (hardN > 0) {
         banner.style.display = "flex";
-        const sp = data.stance_spec || (data.confrontation && data.confrontation.stance_spec) || {};
-        const proS = sp.pro_short || "支持";
-        const midS = sp.mid_short || "中立";
-        const conS = sp.con_short || "反对";
-        const parts = [];
-        if (foldedN > 0) {
-          const psb = pe.stance_bar || {};
-          parts.push(`阅读区已折叠 ${foldedN} 条纯情绪（仍计入全景统计：${proS} ${psb.pro_pct ?? 0}% · ${midS} ${psb.mid_pct ?? 0}% · ${conS} ${psb.con_pct ?? 0}%）`);
-          if (pe.passionate_good_kept > 0) {
-            parts.push(`已保留 ${pe.passionate_good_kept} 条带情绪的高干货好回答`);
-          }
-        }
-        if (hardN > 0) {
-          parts.push(`另有 ${hardN} 条按精细筛选条件排除`);
-        }
-        document.getElementById("savingsText").textContent = parts.join("；");
+        const psb = pe.stance_bar || {};
+        const extraPure = foldedN > 0 ? `，并已折叠 ${foldedN} 条纯情绪（仍计入统计：${proS} ${psb.pro_pct ?? 0}% / ${conS} ${psb.con_pct ?? 0}%）` : "";
+        document.getElementById("savingsText").textContent = `精细筛选已排除 ${hardN} 条回答${extraPure}`;
       } else {
         banner.style.display = "none";
       }
+
+      // 切换话题时收起旧 PK 面板
+      const pkEl = document.getElementById("pkCard");
+      if (pkEl) { pkEl.classList.remove("open"); pkEl.innerHTML = ""; }
 
       renderConfrontation(data.confrontation);
       renderDigest(data);
@@ -2634,8 +2919,18 @@
             <div class="sp-sub num">${esc(sp.con_label)} · ${ov.con} 条<span class="sp-dot con"></span></div>
           </div>
         </div>
-        <div class="silky-track-outer">
-          <div class="silky-track" style="background:${bg};">${ticks}</div>
+        <div class="silky-track-wrap">
+          <div class="sp-tooltip" id="spTooltip"></div>
+          <div class="silky-track-outer">
+            <div class="silky-track" style="background:${bg};">
+              ${ticks}
+              <div class="silky-hit-zones">
+                ${ov.pro_pct > 0 ? `<div class="silky-zone ${campFilter && campFilter !== 'pro' ? 'dimmed' : ''}" data-camp="pro" style="width:${ov.pro_pct}%;"></div>` : ""}
+                ${ov.mid_pct > 0 ? `<div class="silky-zone ${campFilter && campFilter !== 'mid' ? 'dimmed' : ''}" data-camp="mid" style="width:${ov.mid_pct}%;"></div>` : ""}
+                ${ov.con_pct > 0 ? `<div class="silky-zone ${campFilter && campFilter !== 'con' ? 'dimmed' : ''}" data-camp="con" style="width:${ov.con_pct}%;"></div>` : ""}
+              </div>
+            </div>
+          </div>
         </div>
         ${breakdown ? `<div class="stance-legend">${breakdown}</div>` : ""}`;
 
@@ -2643,7 +2938,29 @@
         el.addEventListener("click", () => toggleCampFilter(el.getAttribute("data-camp")));
       });
 
-      // 群体认知反差雷达条（仅在群体视图且发现 >=12% 显著立场反差时浮现）
+      // 光谱热区 Hover 悬浮浮标 + 点击筛阵营
+      const tipEl = document.getElementById("spTooltip");
+      const sbList = conf.stance_breakdown || [];
+      const tipMeta = {
+        pro: { title: `${sp.pro_label} · ${ov.pro_pct}% (${ov.pro}条)`, subs: sbList.filter(x => x.bucket === "pro"), cx: ov.pro_pct / 2 },
+        mid: { title: `${sp.mid_label} · ${ov.mid_pct}% (${ov.mid}条)`, subs: sbList.filter(x => x.bucket === "mid"), cx: ov.pro_pct + ov.mid_pct / 2 },
+        con: { title: `${sp.con_label} · ${ov.con_pct}% (${ov.con}条)`, subs: sbList.filter(x => x.bucket === "con"), cx: ov.pro_pct + ov.mid_pct + ov.con_pct / 2 },
+      };
+      document.getElementById("overallBarWrap").querySelectorAll(".silky-zone").forEach(zone => {
+        const camp = zone.getAttribute("data-camp");
+        zone.addEventListener("mouseenter", () => {
+          const info = tipMeta[camp];
+          if (!info || !tipEl) return;
+          const subTxt = info.subs.map(s => `${s.short} ${s.count}`).join(" · ");
+          tipEl.innerHTML = `<div class="num"><b>${esc(info.title)}</b></div><div class="sp-tooltip-sub">${esc(subTxt || "点击筛选下方证据池")} · 点击切片</div>`;
+          tipEl.style.left = `${Math.max(16, Math.min(84, info.cx))}%`;
+          tipEl.classList.add("show");
+        });
+        zone.addEventListener("mouseleave", () => { if (tipEl) tipEl.classList.remove("show"); });
+        zone.addEventListener("click", () => toggleCampFilter(camp));
+      });
+
+      // 群体认知反差雷达条（含一键「并排对比 PK」！）
       const radarEl = document.getElementById("contrastRadar");
       const cr = conf.contrast_radar;
       if (barMode === "role" && cr && !focusedRole) {
@@ -2654,12 +2971,14 @@
             <span>在「<b>${esc(cr.metric_label)}</b>」上，<b>${esc(cr.high_role)}</b>（<b class="num">${cr.high_pct}%</b>）比 <b>${esc(cr.low_role)}</b>（<b class="num">${cr.low_pct}%</b>）高出 <span class="contrast-gap num">+${cr.gap}%</span></span>
           </div>
           <div class="contrast-actions">
+            <button type="button" class="contrast-chip pk-primary" id="btnRunPk">并排对比 PK</button>
             <button type="button" class="contrast-chip" data-focus-role="${esc(cr.high_role)}">看${esc(cr.high_role)}</button>
             <button type="button" class="contrast-chip" data-focus-role="${esc(cr.low_role)}">看${esc(cr.low_role)}</button>
           </div>`;
-        radarEl.querySelectorAll(".contrast-chip").forEach(btn => {
+        radarEl.querySelectorAll(".contrast-chip[data-focus-role]").forEach(btn => {
           btn.addEventListener("click", () => toggleRoleFocus(btn.getAttribute("data-focus-role")));
         });
+        document.getElementById("btnRunPk").addEventListener("click", () => openRolePk(cr.high_role, cr.low_role));
       } else {
         radarEl.classList.remove("show");
         radarEl.innerHTML = "";
@@ -3242,6 +3561,120 @@
     document.getElementById("moreBtn").addEventListener("click", () => {
       visibleCount = getFilteredPoolItems().length;
       renderCards();
+    });
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove("show"), 2200);
+    }
+
+    async function openRolePk(roleA, roleB) {
+      const card = document.getElementById("pkCard");
+      if (card.classList.contains("open") && card.getAttribute("data-pk") === `${roleA}|${roleB}`) {
+        card.classList.remove("open");
+        return;
+      }
+      card.setAttribute("data-pk", `${roleA}|${roleB}`);
+      card.classList.add("open");
+      card.innerHTML = `<div style="font-size:12.5px;color:var(--muted);">正在并行提取「${esc(roleA)}」与「${esc(roleB)}」的代表观点…</div>`;
+
+      const fetchRole = (role) => fetch("/api/ask_persona", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          question: `${role}怎么看？`,
+          domain: currentDomain || "全部",
+          persona_keywords: role,
+          exclude_marketing: false,
+          max_emotion: 5,
+          hide_pure_emotion: document.getElementById("chkHidePureEmo").checked,
+        }),
+      }).then(r => r.json());
+
+      const [resA, resB] = await Promise.all([fetchRole(roleA), fetchRole(roleB)]);
+      const renderCol = (role, res) => {
+        const sb = res.stance_bar || { pro_pct: 0, mid_pct: 0, con_pct: 0 };
+        const bg = buildSilkyGradient(sb.pro_pct, sb.mid_pct, sb.con_pct);
+        const cites = (res.citations || []).slice(0, 3);
+        return `
+          <div class="pk-col">
+            <div class="pk-col-head">
+              <span>${esc(role)} <span class="sub-bar-count num">${res.matched_count || 0} 条</span></span>
+              <span class="sub-bar-nums num"><b class="c-pro">${sb.pro_pct}%</b> / ${sb.mid_pct}% / <b class="c-con">${sb.con_pct}%</b></span>
+            </div>
+            <div class="mini-silky" style="background:${bg};margin-bottom:9px;"></div>
+            ${cites.map(c => {
+              const stCls = c.stance_bucket === "pro" ? "pro" : c.stance_bucket === "con" ? "con" : "";
+              return `
+                <div class="pk-item" data-sid="${esc(c.sample_id || '')}">
+                  <div class="pk-item-persona">
+                    <span>${esc(c.persona_label)}</span>
+                    <span class="stance-pill ${stCls}" style="font-size:10.5px;padding:1px 7px;">${esc(c.stance)}</span>
+                  </div>
+                  <div>${esc(c.summary)}</div>
+                </div>`;
+            }).join("") || `<div style="font-size:12px;color:var(--muted);">暂无高干货代表条目</div>`}
+          </div>`;
+      };
+
+      card.innerHTML = `
+        <div class="pk-head">
+          <span>双群体核心论点并排对照：${esc(roleA)} vs ${esc(roleB)}（点击任意观点看原文）</span>
+          <button type="button" class="btn-close-ans" id="closePkBtn" title="收起对照">
+            <svg class="ic" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+        <div class="pk-grid">${renderCol(roleA, resA)}${renderCol(roleB, resB)}</div>`;
+
+      document.getElementById("closePkBtn").addEventListener("click", () => card.classList.remove("open"));
+      card.querySelectorAll(".pk-item[data-sid]").forEach(el => {
+        const sid = el.getAttribute("data-sid");
+        if (sid) el.addEventListener("click", () => openDrawer(sid));
+      });
+    }
+
+    /* ========== 护眼深夜模式切换与持久化 ========== */
+    function applyTheme(theme) {
+      document.documentElement.setAttribute("data-theme", theme);
+      const isDark = theme === "dark";
+      document.getElementById("themeIconMoon").style.display = isDark ? "none" : "block";
+      document.getElementById("themeIconSun").style.display = isDark ? "block" : "none";
+      try { localStorage.setItem("zhihulens_theme", theme); } catch (_) {}
+    }
+    (function initTheme() {
+      let saved = "light";
+      try { saved = localStorage.getItem("zhihulens_theme") || "light"; } catch (_) {}
+      applyTheme(saved);
+    })();
+
+    document.getElementById("themeToggleBtn").addEventListener("click", () => {
+      const cur = document.documentElement.getAttribute("data-theme") || "light";
+      applyTheme(cur === "dark" ? "light" : "dark");
+    });
+
+    document.getElementById("kpiPureEmoCell").addEventListener("click", () => {
+      const el = document.getElementById("noiseDrawer");
+      if (el && el.style.display !== "none") {
+        el.open = true;
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+      } else {
+        showToast("当前纯情绪发声已完整展现在下方证据池中");
+      }
+    });
+
+    document.getElementById("shareInsightBtn").addEventListener("click", async () => {
+      const title = document.getElementById("heroTitle").textContent || "ZhihuLens";
+      const digest = (document.getElementById("digestBox").textContent || "").replace(/^速读/, "").trim();
+      const text = `【ZhihuLens 认知透视】${title}\n${digest}\n直达链接：${window.location.href}`;
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast("已复制速读洞察与直达深链");
+      } catch (_) {
+        showToast("链接已就绪，可直接复制浏览器地址栏分享");
+      }
     });
 
     init();

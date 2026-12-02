@@ -997,14 +997,19 @@ def ask_persona_query(
     rows = load_dataset()
     kw_str = persona_keywords.strip() or " ".join(extract_keywords_from_question(question))
 
-    # 全量定位目标人群（纯情绪内容照常计入该群体的真实立场统计）
-    matched = filter_rows(
-        rows, domain=domain, persona=kw_str, exclude_marketing=exclude_marketing, max_emotion=max_emotion
-    )
-    if not matched:
+    # 若关键词为精确角色短名（如「自媒体」「行业从业者」「一线亲历者」），优先精确匹配 role_type，保证与群体分化条计数 100% 一致
+    exact_roles = {"自媒体", "行业从业者", "一线亲历者", "专业人士", "旁观者", "潜在决策者", "身份不明"}
+    if kw_str in exact_roles:
+        scoped = filter_rows(rows, domain=domain, exclude_marketing=exclude_marketing, max_emotion=max_emotion)
+        matched = [r for r in scoped if r["tags"]["author_profile"]["role_type"].split("/")[0] == kw_str]
+    else:
         matched = filter_rows(
-            rows, domain=domain, query=kw_str, exclude_marketing=exclude_marketing, max_emotion=max_emotion
+            rows, domain=domain, persona=kw_str, exclude_marketing=exclude_marketing, max_emotion=max_emotion
         )
+        if not matched:
+            matched = filter_rows(
+                rows, domain=domain, query=kw_str, exclude_marketing=exclude_marketing, max_emotion=max_emotion
+            )
 
     # 抽样展示高干货代表观点时优先跳过纯情绪宣泄，保留带情绪的高干货好回答
     substantive = [r for r in matched if not is_pure_emotion(r)] if hide_pure_emotion else matched
