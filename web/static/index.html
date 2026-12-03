@@ -2311,6 +2311,58 @@
     [data-theme="dark"] .f-author-chip { background: var(--surface); color: var(--ink-2); }
     [data-theme="dark"] .cond-pill.selected { background: var(--zhihu); color: #fff; }
 
+    /* 5. SSE 流式渐进透视进度条（仅流式拉取时浮现，结束后自动收起） */
+    .stream-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 10px 16px;
+      margin-bottom: 14px;
+      border-radius: 13px;
+      background: linear-gradient(90deg, rgba(0, 102, 255, 0.085) 0%, rgba(59, 130, 246, 0.03) 100%);
+      border: 1px solid var(--zhihu-border);
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--zhihu-deep);
+      animation: fadeSlide 0.18s var(--ease);
+    }
+    .stream-banner.show { display: flex; }
+    .stream-left { display: inline-flex; align-items: center; gap: 9px; min-width: 0; }
+    .stream-pulse {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--zhihu);
+      box-shadow: 0 0 0 0 rgba(0, 102, 255, 0.55);
+      animation: pulseRing 1.35s infinite;
+      flex-shrink: 0;
+    }
+    @keyframes pulseRing {
+      0% { box-shadow: 0 0 0 0 rgba(0, 102, 255, 0.55); }
+      70% { box-shadow: 0 0 0 8px rgba(0, 102, 255, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(0, 102, 255, 0); }
+    }
+    .stream-bar-wrap {
+      width: 150px;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(0, 102, 255, 0.14);
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .stream-bar-fill {
+      height: 100%;
+      width: 8%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #0066ff, #38bdf8);
+      transition: width 0.25s var(--ease);
+    }
+    [data-theme="dark"] .stream-banner {
+      background: linear-gradient(90deg, rgba(59, 130, 246, 0.2) 0%, rgba(59, 130, 246, 0.06) 100%);
+      color: #93c5fd;
+    }
+
     /* ========== 轻量底部 Toast ========== */
     .toast {
       position: fixed;
@@ -2423,6 +2475,18 @@
         <span id="savingsText"></span>
       </span>
       <button type="button" class="savings-action" id="openNoiseBtn">查看已折叠内容 →</button>
+    </div>
+
+    <!-- SSE 流式渐进透视状态条（仅实时搜索/抓题流式加载时展示） -->
+    <div class="stream-banner" id="streamBanner" role="status" aria-live="polite">
+      <span class="stream-left">
+        <span class="stream-pulse"></span>
+        <span id="streamText">正在实时拉取知乎回答…</span>
+      </span>
+      <span style="display:inline-flex;align-items:center;gap:10px;flex-shrink:0;">
+        <span class="num" id="streamPct" style="font-size:12px;">0%</span>
+        <span class="stream-bar-wrap"><span class="stream-bar-fill" id="streamBarFill"></span></span>
+      </span>
     </div>
 
     <!-- 第一屏 A：单题全景主角台 -->
@@ -2807,6 +2871,16 @@
       });
     }
 
+    let activeLiveStream = null;
+    function closeActiveLiveStream() {
+      if (activeLiveStream) {
+        try { activeLiveStream.close(); } catch (_) {}
+        activeLiveStream = null;
+      }
+      const sb = document.getElementById("streamBanner");
+      if (sb) sb.classList.remove("show");
+    }
+
     async function submitLiveUrl() {
       const inp = document.getElementById("liveUrlInput");
       const btn = document.getElementById("liveUrlBtn");
@@ -2821,30 +2895,105 @@
       }
       err.style.display = "none";
       btn.disabled = true;
-      btn.textContent = "拉取中…";
-      try {
-        const res = await fetch("/api/analyze_live_url", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ url, limit: 35 }),
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data.detail || "拉取知乎问题失败");
+      btn.textContent = "连接中…";
+      closeActiveLiveStream();
+
+      const hidePe = document.getElementById("chkHidePureEmo").checked;
+      const qs = new URLSearchParams({ url, limit: "30", hide_pure_emotion: String(hidePe) });
+      const es = new EventSource("/api/stream_live_url?" + qs.toString());
+      activeLiveStream = es;
+      let streamedAny = false;
+      const banner = document.getElementById("streamBanner");
+      const sText = document.getElementById("streamText");
+      const sPct = document.getElementById("streamPct");
+      const sFill = document.getElementById("streamBarFill");
+
+      es.onmessage = async (msg) => {
+        let ev;
+        try { ev = JSON.parse(msg.data); } catch (_) { return; }
+        if (ev.event === "status") {
+          if (btn) btn.textContent = "拉取中…";
+          return;
         }
-        const metaRes = await fetch("/api/meta");
-        const meta = await metaRes.json();
-        domainsMeta = meta.domains || [];
-        totalSamplesMeta = meta.total_samples || 0;
-        setPopoverOpen(false);
-        onSelectTopic(data.domain);
-        showToast(`已实时透视 ${data.count} 条回答 · ${data.title}`);
-      } catch (e) {
-        err.textContent = e.message || "实时拉取失败，请核对链接";
-        err.style.display = "block";
-      } finally {
-        if (btn) { btn.disabled = false; btn.textContent = "实时透视"; }
-      }
+        if (ev.event === "fetched") {
+          setPopoverOpen(false);
+          currentDomain = ev.domain;
+          selectedDynamicTags = [];
+          selectedCondTags = [];
+          condNavOpen = false;
+          focusedRole = "";
+          spectrumMode = "all";
+          railMode = "auto";
+          poolFilter = "all";
+          campFilter = "";
+          showAllAspects = false;
+          visibleCount = 6;
+          document.getElementById("personaInput").value = "";
+          document.getElementById("queryInput").value = "";
+          document.getElementById("askInput").value = "";
+          document.getElementById("askAnswer").style.display = "none";
+          syncPoolFilterUI();
+          document.getElementById("topicDot").classList.remove("domain");
+          document.getElementById("topicTriggerLabel").textContent = ev.title || ev.domain;
+          document.getElementById("topicTriggerCount").textContent = `0 / ${ev.total} 条`;
+          banner.classList.add("show");
+          sText.textContent = ev.message || `已拉取 ${ev.total} 条回答，正在流式透视…`;
+          sPct.textContent = "8%";
+          sFill.style.width = "8%";
+          return;
+        }
+        if (ev.event === "progress") {
+          streamedAny = true;
+          currentDomain = ev.domain;
+          document.getElementById("topicTriggerCount").textContent = `${ev.done} / ${ev.total} 条`;
+          sText.textContent = `流式渐进透视中：已整理 ${ev.done} / ${ev.total} 条真实回答，光谱与证据卡实时更新…`;
+          sPct.textContent = `${ev.pct}%`;
+          sFill.style.width = `${Math.max(8, ev.pct)}%`;
+          renderAnalyzePayload(ev.snapshot, "", "", {
+            title: ev.title,
+            label_source: ev.label_source,
+            question_url: ev.question_url || "",
+          });
+          return;
+        }
+        if (ev.event === "done") {
+          closeActiveLiveStream();
+          if (btn) { btn.disabled = false; btn.textContent = "实时透视"; }
+          try {
+            const metaRes = await fetch("/api/meta");
+            const meta = await metaRes.json();
+            domainsMeta = meta.domains || [];
+            totalSamplesMeta = meta.total_samples || 0;
+          } catch (_) {}
+          currentDomain = ev.domain;
+          updateTopicTrigger();
+          renderTopicPopover();
+          syncUrlState();
+          showToast(`已流式透视 ${ev.count} 条回答 · ${ev.title}`);
+          return;
+        }
+        if (ev.event === "error") {
+          closeActiveLiveStream();
+          if (btn) { btn.disabled = false; btn.textContent = "实时透视"; }
+          if (!streamedAny) {
+            err.textContent = ev.detail || "实时拉取失败，请核对链接或关键词";
+            err.style.display = "block";
+          } else {
+            showToast(ev.detail || "流式透视中断");
+          }
+        }
+      };
+
+      es.onerror = () => {
+        if (activeLiveStream === es) {
+          closeActiveLiveStream();
+          if (btn) { btn.disabled = false; btn.textContent = "实时透视"; }
+          if (!streamedAny && err) {
+            err.textContent = "实时透视连接中断，请检查网络或重试";
+            err.style.display = "block";
+          }
+        }
+      };
     }
 
     function updateTopicTrigger() {
@@ -2858,6 +3007,7 @@
     }
 
     function onSelectTopic(val) {
+      closeActiveLiveStream();
       currentDomain = val;
       selectedDynamicTags = [];
       selectedCondTags = [];
@@ -3057,20 +3207,29 @@
       // 竞态保护：只渲染最后一次请求的结果
       if (seq !== analyzeSeq) return;
       setLoading(false);
+      renderAnalyzePayload(data, qVal, pVal);
+    }
+
+    function renderAnalyzePayload(data, qVal = "", pVal = "", liveOverride = null) {
       lastData = data;
 
       // 问题标题与原问题链接
       const dm = domainsMeta.find(d => d.name === currentDomain);
-      const isSingle = dm ? dm.is_single : false;
-      document.getElementById("labelSourcePill").textContent = dm && dm.label_source ? dm.label_source : "Teacher 大模型标注";
-      const heroTitle = (isSingle && dm && dm.question_title)
-        ? dm.question_title
-        : (currentDomain === "全部" ? "知乎多领域全库观点全景透视" : `${currentDomain} · 知乎多元观点全景透视`);
-      document.getElementById("heroBadge").textContent = isSingle ? "单问题全量透视" : (currentDomain === "全部" ? "全库总览" : `领域全景 · ${currentDomain}`);
+      const isSingle = liveOverride ? true : (dm ? dm.is_single : false);
+      const lblSrc = (liveOverride && liveOverride.label_source) || (dm && dm.label_source) || "Teacher 大模型标注";
+      document.getElementById("labelSourcePill").textContent = lblSrc;
+      const heroTitle = (liveOverride && liveOverride.title)
+        ? liveOverride.title
+        : ((isSingle && dm && dm.question_title)
+          ? dm.question_title
+          : (currentDomain === "全部" ? "知乎多领域全库观点全景透视" : `${currentDomain} · 知乎多元观点全景透视`));
+      document.getElementById("heroBadge").textContent = liveOverride
+        ? "实时流式透视"
+        : (isSingle ? "单问题全量透视" : (currentDomain === "全部" ? "全库总览" : `领域全景 · ${currentDomain}`));
       document.getElementById("heroTitle").textContent = heroTitle;
 
       const srcLink = document.getElementById("heroSourceLink");
-      const firstUrl = (data.items && data.items[0] && data.items[0].url) || "";
+      const firstUrl = (liveOverride && liveOverride.question_url) || (data.items && data.items[0] && data.items[0].url) || "";
       const qMatch = firstUrl.match(/https:\/\/www\.zhihu\.com\/question\/\d+/);
       if (isSingle && qMatch) {
         srcLink.href = qMatch[0];

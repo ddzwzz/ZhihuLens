@@ -1,0 +1,78 @@
+{
+  "counts": {
+    "train": {
+      "rows": 2362,
+      "domains": {
+        "超级单题·AI淘汰程序员": 455,
+        "家居装修": 194,
+        "职场规划": 120,
+        "数码硬件": 195,
+        "学业就业": 131,
+        "金融保险": 204,
+        "房产理财": 132,
+        "职场考编": 51,
+        "消费决策": 164,
+        "健康生活": 32,
+        "汽车智驾": 199,
+        "医疗健康": 201,
+        "热榜全景·14万戒指争议": 129,
+        "情感家庭": 30,
+        "行业争议": 50,
+        "科技AI": 63,
+        "单题全景·后悔买电车": 11,
+        "经典单题·程序员35岁": 1
+      },
+      "message_or_json_errors": [],
+      "schema_issue_counts": {
+        "comment_crosscheck.comment_delta.0 type": 9,
+        "comment_crosscheck.comment_delta.1 type": 5,
+        "comment_crosscheck.comment_delta.2 type": 5
+      },
+      "with_sample_id": 2362,
+      "duplicate_prompts": 372,
+      "schema_invalid_rows": 9,
+      "unique_sample_ids": 1990
+    },
+    "eval": {
+      "rows": 34,
+      "domains": {
+        "消费决策": 11,
+        "职场规划": 10,
+        "科技AI": 8,
+        "学业就业": 1,
+        "健康生活": 4
+      },
+      "message_or_json_errors": [],
+      "schema_issue_counts": {},
+      "with_sample_id": 34,
+      "duplicate_prompts": 0
+    }
+  },
+  "sha256": {
+    "train": "4d7d697a68254d6a2d63084df081ae913718a041daa707bdd5865c25bec264ea",
+    "eval": "5e2d12bb9dbaabc87b166f1446289c3ce09d88fdd296593304ac013422907afa",
+    "schema": "5ed0fc74ce74985d89e06d7c29244a47c626d9fae6f696be970ae0567664599f"
+  },
+  "intersections": {
+    "sample_id": {
+      "unique": 0,
+      "eval_sample_ids": []
+    },
+    "user_prompt": {
+      "unique": 0,
+      "eval_sample_ids": []
+    },
+    "question_title": {
+      "unique": 3,
+      "eval_sample_ids": [
+        "Answer_-4158512540975340607",
+        "Answer_1246295016118021901",
+        "Answer_8140513358128798300"
+      ]
+    },
+    "answer_body": {
+      "unique": 0,
+      "eval_sample_ids": []
+    }
+  }
+}

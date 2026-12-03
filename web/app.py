@@ -3,13 +3,14 @@
 ZhihuLens FastAPI 生产版入口（供 Dockerfile / Azure Container Apps 部署），
 核心逻辑完全复用纯标准库 web/engine.py，保持本机与云端行为 100% 一致。
 """
+import json
 import sys
 import urllib.parse
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import FileResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -165,6 +166,31 @@ def api_match_conditions(req: MatchConditionsRequest):
 class LiveUrlRequest(BaseModel):
     url: str
     limit: int = 35
+
+
+@app.get("/api/stream_live_url")
+def api_stream_live_url(
+    request: Request,
+    url: str = Query(default=""),
+    limit: int = Query(default=30, ge=5, le=45),
+    hide_pure_emotion: bool = Query(default=True),
+):
+    sid = request.cookies.get(SID_COOKIE, "")
+
+    def gen():
+        for ev in engine.stream_live_question(
+            url_or_query=url,
+            limit=limit,
+            session_id=sid,
+            hide_pure_emotion=hide_pure_emotion,
+        ):
+            yield f"data: {json.dumps(ev, ensure_ascii=False)}\n\n"
+
+    return StreamingResponse(
+        gen(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 @app.post("/api/analyze_live_url")

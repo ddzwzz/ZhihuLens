@@ -10,6 +10,7 @@ __pycache__/
 venv/
 
 # 训练产物与大权重文件（权重请托管 HuggingFace Hub 或 Google Drive）
+models/
 saves/
 outputs/
 *.safetensors

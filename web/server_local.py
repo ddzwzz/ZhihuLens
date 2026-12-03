@@ -100,6 +100,31 @@ class Handler(BaseHTTPRequestHandler):
                 self._redirect(f"/?{err_q}")
             return
 
+        if parsed.path == "/api/stream_live_url":
+            qs = urllib.parse.parse_qs(parsed.query)
+            url_q = (qs.get("url") or [""])[0]
+            limit = int((qs.get("limit") or ["30"])[0])
+            hide_pe = (qs.get("hide_pure_emotion") or ["true"])[0].lower() == "true"
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+            self.send_header("Cache-Control", "no-cache")
+            self.send_header("Connection", "keep-alive")
+            self.send_header("X-Accel-Buffering", "no")
+            self.end_headers()
+            try:
+                for ev in engine.stream_live_question(
+                    url_or_query=url_q,
+                    limit=limit,
+                    session_id=sid,
+                    hide_pure_emotion=hide_pe,
+                ):
+                    chunk = f"data: {json.dumps(ev, ensure_ascii=False)}\n\n".encode("utf-8")
+                    self.wfile.write(chunk)
+                    self.wfile.flush()
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+            return
+
         if parsed.path == "/api/analyze":
             qs = urllib.parse.parse_qs(parsed.query)
             def qstr(k, d=""): return qs.get(k, [d])[0]

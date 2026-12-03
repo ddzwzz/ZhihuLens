@@ -14,8 +14,8 @@ import subprocess
 import time
 import urllib.parse
 import urllib.request
-from collections import Counter, defaultdict
-from concurrent.futures import ThreadPoolExecutor
+from collections import Counter, OrderedDict, defaultdict
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
 
@@ -27,13 +27,25 @@ DEFAULT_ZHIHU_CLI = os.environ.get(
 )
 
 _CACHE: dict[str, Any] = {"mtime": 0.0, "rows": []}
-# 运行时动态抓题缓存（粘贴任意知乎问题 URL 实时透视后直接并入视图）
-_LIVE_TOPICS: dict[str, list[dict]] = {}
+# 运行时动态抓题轻量内存 LRU（上限 20 条，零磁盘增长，实时透视后直接并入视图）
+_MAX_LIVE_TOPICS = 20
+_LIVE_TOPICS: OrderedDict[str, list[dict]] = OrderedDict()
 _LIVE_STANCE_SPECS: dict[str, dict[str, Any]] = {}
 _LIVE_LABEL_SOURCES: dict[str, str] = {}
 # 知乎 OAuth 服务端会话存储（Token 严格留在服务端，浏览器只持随机会话 Cookie）
 _OAUTH_SESSIONS: dict[str, dict[str, Any]] = {}
 _OAUTH_STATES: dict[str, float] = {}
+
+
+def _store_live_topic(domain_name: str, rows: list[dict], spec: dict[str, Any], label_source: str) -> None:
+    _LIVE_TOPICS[domain_name] = rows
+    _LIVE_TOPICS.move_to_end(domain_name)
+    _LIVE_STANCE_SPECS[domain_name] = spec
+    _LIVE_LABEL_SOURCES[domain_name] = label_source
+    while len(_LIVE_TOPICS) > _MAX_LIVE_TOPICS:
+        old_key, _ = _LIVE_TOPICS.popitem(last=False)
+        _LIVE_STANCE_SPECS.pop(old_key, None)
+        _LIVE_LABEL_SOURCES.pop(old_key, None)
 
 
 def load_dataset() -> list[dict]:
@@ -585,7 +597,10 @@ def get_meta() -> dict:
     domains_list = []
     for k, v in domain_counts.items():
         is_single = ("单题" in k) or ("全景" in k)
-        top_title = titles_by_domain[k].most_common(1)[0][0] if titles_by_domain[k] else (topics_by_domain[k][0] if topics_by_domain[k] else k)
+        if k.startswith("实时透视·") and topics_by_domain[k]:
+            top_title = topics_by_domain[k][0]
+        else:
+            top_title = titles_by_domain[k].most_common(1)[0][0] if titles_by_domain[k] else (topics_by_domain[k][0] if topics_by_domain[k] else k)
         domains_list.append({
             "name": k,
             "count": v,
@@ -2153,8 +2168,8 @@ def _llm_tag_live_answer(raw: dict, target_title: str, llm_base: str, llm_key: s
     return None
 
 
-def analyze_live_question(url_or_query: str, limit: int = 35) -> dict:
-    """通用实时透视：既支持粘贴任意知乎问题 URL/ID，也支持直接输入任意搜索关键词/问题！"""
+def _fetch_live_raw_records(url_or_query: str, limit: int = 35) -> dict:
+    """通用抓取层：自动识别知乎问题链接 / ID 或任意自然语言关键词搜索，返回标准化原始记录列表。"""
     raw_in = (url_or_query or "").strip()
     if len(raw_in) < 2:
         raise ValueError("请输入知乎问题链接（如 https://www.zhihu.com/question/397751632）或任意搜索关键词。")
@@ -2167,7 +2182,6 @@ def analyze_live_question(url_or_query: str, limit: int = 35) -> dict:
     q_url = ""
 
     if qid:
-        # 模式 A：指定知乎问题链接 -> 拉取该母问题下长/中/短全量回答 + 站内搜索富字段补全
         q_url = f"https://www.zhihu.com/question/{qid}"
         qa_items = _fetch_question_answers_official(q_url, limit=min(max(limit, 10), 45))
         if not qa_items:
@@ -2231,7 +2245,6 @@ def analyze_live_question(url_or_query: str, limit: int = 35) -> dict:
                 "top_comments": comments,
             })
     else:
-        # 模式 B：任意自然语言关键词/问题搜索 -> 实时检索高相关知乎回答（带作者/赞评/精选评论）
         clean_title = raw_in
         short_dom_title = clean_title[:12] + ("…" if len(clean_title) > 12 else "")
         domain_name = f"实时透视·{short_dom_title}"
@@ -2275,38 +2288,154 @@ def analyze_live_question(url_or_query: str, limit: int = 35) -> dict:
     if not raw_records:
         raise RuntimeError("拉取到的回答内容均为空，暂时无法透视该主题。")
 
+    # 优先把含评论/高赞/较长的高信息回答排前面，让流式首屏前 5 条质量拉满
+    raw_records.sort(
+        key=lambda r: (
+            1 if r.get("top_comments") else 0,
+            int(r.get("vote_up_count") or 0),
+            len(r.get("content_text") or ""),
+        ),
+        reverse=True,
+    )
+    return {
+        "domain_name": domain_name,
+        "qid": qid,
+        "q_url": q_url,
+        "clean_title": clean_title,
+        "raw_records": raw_records,
+        "search_enriched_cnt": search_enriched_cnt,
+    }
+
+
+def _resolve_live_tagger(clean_title: str):
     llm_key = os.environ.get("LLM_API_KEY", "").strip()
     llm_base = os.environ.get("LLM_BASE_URL", "").strip()
     llm_model = os.environ.get("LLM_MODEL", "").strip()
+    use_llm = bool(llm_key and llm_base and llm_model)
+    is_student = use_llm and any(k in llm_model.lower() for k in ("zhihulens", "v04", "v03", "lora"))
+    workers = 4 if is_student else (6 if use_llm else 1)
+    if use_llm:
+        lbl_source = f"实时小模型精标 ({llm_model})" if is_student else f"实时大模型精标 ({llm_model})"
+    else:
+        lbl_source = "实时快速结构化引擎（配置 v0.4 小模型 LLM_BASE_URL 自动切换精标）"
 
     def tag_one(rec: dict) -> dict:
         tags = None
-        if llm_key and llm_base and llm_model:
+        if use_llm:
             tags = _llm_tag_live_answer(rec, clean_title, llm_base, llm_key, llm_model)
         if tags is None:
             tags = _heuristic_tag_live_answer(rec, clean_title)
         return {"raw": rec, "tags": tags}
 
-    if llm_key and llm_base and llm_model:
-        # 指向单卡 Colab 小模型隧道时控制并发为 2 避免队列超时，云端大模型用 6 并发
-        workers = 2 if any(k in llm_model.lower() for k in ("zhihulens", "v04", "lora")) else 6
+    return use_llm, workers, lbl_source, tag_one
+
+
+def analyze_live_question(url_or_query: str, limit: int = 35) -> dict:
+    """同步版通用实时透视（向后兼容 POST /api/analyze_live_url）。"""
+    fetched = _fetch_live_raw_records(url_or_query, limit=limit)
+    domain_name = fetched["domain_name"]
+    clean_title = fetched["clean_title"]
+    raw_records = fetched["raw_records"]
+    use_llm, workers, lbl_source, tag_one = _resolve_live_tagger(clean_title)
+
+    if use_llm:
         with ThreadPoolExecutor(max_workers=workers) as ex:
             tagged_rows = list(ex.map(tag_one, raw_records))
-        lbl_source = f"实时小模型精标 ({llm_model})" if workers == 2 else f"实时大模型精标 ({llm_model})"
     else:
         tagged_rows = [tag_one(r) for r in raw_records]
-        lbl_source = "实时快速结构化引擎（配置 v0.4 小模型 LLM_BASE_URL 自动切换精标）"
 
-    _LIVE_TOPICS[domain_name] = tagged_rows
-    _LIVE_STANCE_SPECS[domain_name] = _infer_live_stance_spec(clean_title)
-    _LIVE_LABEL_SOURCES[domain_name] = lbl_source
-
+    _store_live_topic(domain_name, tagged_rows, _infer_live_stance_spec(clean_title), lbl_source)
     return {
         "domain": domain_name,
-        "question_id": qid,
-        "question_url": q_url,
+        "question_id": fetched["qid"],
+        "question_url": fetched["q_url"],
         "title": clean_title,
         "count": len(tagged_rows),
-        "enriched_count": search_enriched_cnt,
+        "enriched_count": fetched["search_enriched_cnt"],
         "label_source": lbl_source,
     }
+
+
+def stream_live_question(
+    url_or_query: str,
+    limit: int = 30,
+    session_id: str = "",
+    hide_pure_emotion: bool = True,
+):
+    """
+    SSE 流式渐进透视生成器（零磁盘存储消耗，无状态流式回传）：
+    - 先产出前 5 条高信息回答，让首屏 2–3 秒立刻绘出光谱、速读与证据卡；
+    - 后续回答每完成一批实时推送最新全景快照，前端丝滑动态刷新。
+    """
+    try:
+        yield {"event": "status", "phase": "fetching", "message": "正在连接知乎开放平台拉取实时回答…"}
+        fetched = _fetch_live_raw_records(url_or_query, limit=limit)
+        domain_name = fetched["domain_name"]
+        clean_title = fetched["clean_title"]
+        raw_records = fetched["raw_records"]
+        total = len(raw_records)
+        spec = _infer_live_stance_spec(clean_title)
+        use_llm, workers, lbl_source, tag_one = _resolve_live_tagger(clean_title)
+
+        yield {
+            "event": "fetched",
+            "domain": domain_name,
+            "title": clean_title,
+            "total": total,
+            "question_url": fetched["q_url"],
+            "label_source": lbl_source,
+            "message": f"已拉取 {total} 条真实回答，正在流式结构化透视…",
+        }
+
+        tagged_rows: list[dict] = []
+        first_paint = min(5, total)
+        step_size = 3 if use_llm else 5
+
+        def emit_progress():
+            _store_live_topic(domain_name, list(tagged_rows), spec, lbl_source)
+            snap = analyze_data(
+                domain=domain_name,
+                hide_pure_emotion=hide_pure_emotion,
+                session_id=session_id,
+            )
+            return {
+                "event": "progress",
+                "domain": domain_name,
+                "title": clean_title,
+                "done": len(tagged_rows),
+                "total": total,
+                "pct": round(len(tagged_rows) / max(1, total) * 100),
+                "question_url": fetched["q_url"],
+                "label_source": lbl_source,
+                "snapshot": snap,
+            }
+
+        if use_llm:
+            with ThreadPoolExecutor(max_workers=workers) as ex:
+                futs = [ex.submit(tag_one, rec) for rec in raw_records]
+                last_emitted = 0
+                for fut in as_completed(futs):
+                    tagged_rows.append(fut.result())
+                    done = len(tagged_rows)
+                    if (done == first_paint) or (done - last_emitted >= step_size) or (done == total):
+                        last_emitted = done
+                        yield emit_progress()
+        else:
+            for i in range(0, total, step_size):
+                batch = raw_records[i : i + step_size]
+                for rec in batch:
+                    tagged_rows.append(tag_one(rec))
+                yield emit_progress()
+                if len(tagged_rows) < total:
+                    time.sleep(0.08)
+
+        yield {
+            "event": "done",
+            "domain": domain_name,
+            "title": clean_title,
+            "count": len(tagged_rows),
+            "question_url": fetched["q_url"],
+            "label_source": lbl_source,
+        }
+    except Exception as e:
+        yield {"event": "error", "detail": str(e)}
