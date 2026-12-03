@@ -1,9 +1,9 @@
-# Azure Container Apps / Web App for Containers 一键部署 Dockerfile
+# CloudBase 云托管 / Azure Container Apps / 通用云容器一键部署 Dockerfile
 FROM python:3.11-slim
 
 WORKDIR /app
 COPY web/requirements.txt ./web/requirements.txt
-RUN pip install --no-cache-dir -r web/requirements.txt
+RUN pip install --no-cache-dir -i https://mirrors.cloud.tencent.com/pypi/simple/ -r web/requirements.txt
 
 COPY data/merged_annotated.jsonl ./data/merged_annotated.jsonl
 COPY schema/tag_schema.json ./schema/tag_schema.json
