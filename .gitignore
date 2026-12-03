@@ -16,6 +16,7 @@ outputs/
 *.safetensors
 *.bin
 *.gguf
+*.zip
 
 # 临时文件与本地工作台缓存
 .box-agent/

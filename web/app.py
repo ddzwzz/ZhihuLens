@@ -28,7 +28,14 @@ if STATIC_DIR.exists():
 
 
 def _default_redirect_uri(request: Request) -> str:
-    return str(request.base_url).rstrip("/") + "/api/oauth/callback"
+    proto = (request.headers.get("x-forwarded-proto") or request.url.scheme or "http").split(",")[0].strip()
+    host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc).split(",")[0].strip()
+    return f"{proto}://{host}/api/oauth/callback"
+
+
+@app.get("/health")
+def health_check():
+    return {"status": "ok"}
 
 
 @app.get("/")
