@@ -1169,7 +1169,7 @@ def analyze_data(
         "headline": f"围绕「{stance_spec['target']}」共统计 {len(stats_rows)} 条：{stance_spec['pro_short']} {overall_b['pro_pct']}% · {stance_spec['mid_short']} {overall_b['mid_pct']}% · {stance_spec['con_short']} {overall_b['con_pct']}%",
         "who_speaks": "主力发声群体：" + ("、".join(top_roles) if top_roles else "暂无"),
         "core_focus": "高频讨论切面：" + (" / ".join(top_aspects) if top_aspects else "暂无"),
-        "comment_pulse": f"评论区交叉验证：{good_cnt} 条获同经历印证，{warn_cnt} 条触发打脸/降权预警",
+        "comment_pulse": f"评论区互证：{good_cnt} 条获同经历印证，{warn_cnt} 条有质疑或补充提示",
     }
 
     return {
@@ -1255,7 +1255,7 @@ def ask_persona_query(
     top = (substantive or matched)[:8]
     if not top:
         return {
-            "answer": "当前知识库中未检索到完全匹配该人物特征的回答。建议放宽「过滤营销号 / 情绪上限」或尝试更通用的特征词（如：车主、被裁、家长、学生、从业者）。",
+            "answer": "当前知识库中未检索到完全匹配该人物特征的回答。建议放宽「精细筛选」条件或尝试更通用的特征词（如：车主、被裁、家长、学生、从业者）。",
             "matched_count": 0,
             "citations": [],
         }
@@ -1679,7 +1679,7 @@ def compute_following_circle(
     )
     max_gap = max(abs(pro_delta), abs(con_delta), abs(mid_delta))
     if top_delta < 6.0:
-        gap_desc = "关注圈立场与全站大盘基本一致，暂无明显信息茧房"
+        gap_desc = "关注圈视角与全站大盘基本一致"
     else:
         gap_desc = f"关注圈比全站更偏向「{top_lbl}」（+{top_delta:.1f}%）"
 
@@ -2036,11 +2036,11 @@ def _heuristic_tag_live_answer(raw: dict, target_title: str) -> dict:
     if comments:
         c_blob = " ".join(comments)
         if any(k in c_blob for k in ("胡说", "假", "瞎说", "不对", "打脸", "错", "洗地", "广告")):
-            c_sig = "质疑/反驳/打脸"
+            c_sig = "质疑打脸/明显反驳"
             c_cred = "提示核查/降权"
             c_delta = [comments[0][:48]]
         elif any(k in c_blob for k in ("同感", "确实", "我也", "真实", "赞同", "一模一样")):
-            c_sig = "补充印证/同经历共鸣"
+            c_sig = "同经历交叉印证"
             c_cred = "增强可信"
             c_delta = [comments[0][:48]]
         else:

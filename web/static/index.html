@@ -2406,9 +2406,9 @@
       <div class="f-checks">
         <div class="f-checks-left">
           <label><input type="checkbox" id="chkHidePureEmo" checked /> 阅读区折叠纯情绪（仍完整计入统计）</label>
-          <label><input type="checkbox" id="chkMarketing" /> 屏蔽营销号与软文引流</label>
-          <label><input type="checkbox" id="chkAiSlop" /> 屏蔽搬运与疑似 AI 水文</label>
-          <label><input type="checkbox" id="chkComment" /> 只看评论区有印证或打脸</label>
+          <label><input type="checkbox" id="chkMarketing" /> 过滤疑似推广与利益相关内容</label>
+          <label><input type="checkbox" id="chkAiSlop" /> 过滤模板搬运与低原创内容</label>
+          <label><input type="checkbox" id="chkComment" /> 只看评论区有互证或补充</label>
         </div>
         <button type="button" class="btn" id="resetFiltersBtn" style="padding:5px 12px;font-size:12px;">重置筛选</button>
       </div>
@@ -2510,7 +2510,7 @@
                 时间趋势
               </button>
             </div>
-            <button type="button" class="oauth-pill-btn" id="oauthCircleBtn" title="对比你关注的知乎答主与全站大盘的立场差异，体检信息茧房">
+            <button type="button" class="oauth-pill-btn" id="oauthCircleBtn" title="对比你关注的知乎答主与全站大盘的视角差异">
               <svg class="ic" viewBox="0 0 24 24" style="width:13.5px;height:13.5px;"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><polyline points="17 11 19 13 23 9"/></svg>
               <span id="oauthCircleLabel">关注圈对比</span>
             </button>
@@ -2572,15 +2572,15 @@
         </div>
       </div>
 
-      <!-- 右栏：Sticky 评论区测谎仪 & 社区声音脉冲 -->
+      <!-- 右栏：Sticky 评论区互证 & 社区声音脉冲 -->
       <div class="panel sticky-panel">
         <div class="panel-head">
           <h2 class="panel-title">
             <svg class="ic" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-            交叉核查与声量
+            评论互证与声量
           </h2>
           <div class="seg-control" role="tablist">
-            <button type="button" class="seg-btn active" id="btnRailAlerts" role="tab">评论测谎 <span class="seg-cnt num" id="cntAlerts">0</span></button>
+            <button type="button" class="seg-btn active" id="btnRailAlerts" role="tab">评论互证 <span class="seg-cnt num" id="cntAlerts">0</span></button>
             <button type="button" class="seg-btn" id="btnRailPulses" role="tab">代表声量</button>
           </div>
         </div>
@@ -2624,7 +2624,7 @@
       </div>
 
       <details class="noise-drawer" id="noiseDrawer" style="display:none;">
-        <summary id="noiseSummary">已折叠的低质 / 软文 / 高情绪回答</summary>
+        <summary id="noiseSummary">已折叠的纯情绪或已过滤回答</summary>
         <div id="noiseList"></div>
       </details>
     </section>
@@ -3257,7 +3257,7 @@
         </div>
         ${(deltas || comments) ? `
           <div class="drawer-section">
-            <div class="drawer-label">评论区交叉核查 · ${esc(cc.comment_signal || "")}</div>
+            <div class="drawer-label">评论区互证 · ${esc(fmtCommentSignal(cc.comment_signal || ""))}</div>
             ${deltas ? `<div class="ask-delta-callout" style="margin:0 0 8px;"><ul>${deltas}</ul></div>` : ""}
             ${comments}
           </div>` : ""}
@@ -3713,6 +3713,12 @@
       }
     }
 
+    function fmtCommentSignal(sig) {
+      if (!sig) return "";
+      if (sig === "质疑打脸/明显反驳" || sig === "质疑/反驳/打脸") return "评论质疑/反驳";
+      return sig;
+    }
+
     function renderRail(alerts, pulses) {
       document.getElementById("cntAlerts").textContent = alerts.length;
       let mode = railMode;
@@ -3727,7 +3733,7 @@
       const wrap = document.getElementById("railWrap");
       if (mode === "alerts") {
         if (!alerts.length) {
-          wrap.innerHTML = `<p style="color:var(--muted);font-size:13px;margin:4px 0;">当前范围暂无评论区反杀或同经历印证增量，可切换「代表声量」查看深度与高情绪短评。</p>`;
+          wrap.innerHTML = `<p style="color:var(--muted);font-size:13px;margin:4px 0;">当前范围暂无评论区互证或补充增量，可切换「代表声量」查看深度与高情绪视角。</p>`;
           return;
         }
         wrap.innerHTML = alerts.slice(0, 8).map(a => {
@@ -3735,10 +3741,11 @@
           const isGood = a.credibility === "增强可信";
           const cls = isWarn ? "warn" : isGood ? "good" : "";
           const tCls = isWarn ? "warn" : isGood ? "good" : "";
+          const credDisp = a.credibility === "提示核查/降权" ? "建议结合核查" : a.credibility;
           return `
             <div class="rail-card ${cls}" data-jump="${esc(a.sample_id)}">
               <div class="rail-head">
-                <span class="rail-tag ${tCls}">${esc(a.signal)} · ${esc(a.credibility)}</span>
+                <span class="rail-tag ${tCls}">${esc(fmtCommentSignal(a.signal))} · ${esc(credDisp)}</span>
                 <span class="rail-author">${esc(a.author || "知乎匿名答主")}</span>
               </div>
               <div class="rail-persona">${esc(a.persona_label)}</div>
@@ -3827,7 +3834,7 @@
         const conds = (ca.conditions || []).slice(0, 2);
         const condHtml = conds.length ? `<div class="ans-cond-line"><b>前提：</b>${esc(conds.join(" · "))}</div>` : "";
         const deltaHtml = cc.comment_delta && cc.comment_delta.length
-          ? `<div class="ans-delta ${cc.credibility_adjustment === '增强可信' ? 'good' : ''}"><b>评论区 [${esc(cc.comment_signal)}]：</b>${esc(cc.comment_delta.join("；"))}</div>`
+          ? `<div class="ans-delta ${cc.credibility_adjustment === '增强可信' ? 'good' : ''}"><b>评论区 [${esc(fmtCommentSignal(cc.comment_signal))}]：</b>${esc(cc.comment_delta.join("；"))}</div>`
           : "";
         const statsStr = (it.vote_up_count > 0 || it.comment_count > 0)
           ? ` · 赞 ${it.vote_up_count} · 评 ${it.comment_count}`
@@ -3857,7 +3864,7 @@
               </div>
               <div style="display:flex;gap:5px;align-items:center;">
                 ${it.is_pure_emotion ? `<span class="bias-chip" style="background:var(--amber-soft);color:var(--amber);">纯情绪</span>` : ""}
-                ${isBias ? `<span class="bias-chip">疑似引流</span>` : ""}
+                ${isBias ? `<span class="bias-chip">利益相关提示</span>` : ""}
                 ${lenLabel ? `<span class="len-chip num">${lenLabel}</span>` : ""}
               </div>
             </div>
