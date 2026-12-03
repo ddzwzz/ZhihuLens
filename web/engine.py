@@ -405,6 +405,114 @@ TOPIC_STANCE_SPECS: dict[str, dict[str, Any]] = {
             "明确反对/劝退": "明确反对劝退",
         },
     },
+    "数码硬件": {
+        "target": "入手或升级该数码硬件产品（显卡 / 手机 / 笔记本 / 外设）",
+        "pro_label": "推荐入手 / 体验正向",
+        "pro_short": "推荐入手",
+        "mid_label": "看预算配置 / 客观实测",
+        "mid_short": "看需求/实测",
+        "con_label": "劝退拔草 / 警示溢价翻车",
+        "con_short": "劝退避坑",
+        "stance_names": {
+            "明确支持/推荐": "明确推荐入手",
+            "有条件支持": "有条件值得买",
+            "中立权衡/视情况": "看预算需求",
+            "客观陈述/经历分享": "实测体验复盘",
+            "质疑问题前提/转移焦点": "质疑对比前提",
+            "有条件反对/慎选": "慎买/等降价",
+            "明确反对/劝退": "明确劝退拔草",
+        },
+    },
+    "汽车智驾": {
+        "target": "选购该车型或信任高阶智驾方案",
+        "pro_label": "推荐购车 / 看好智驾体验",
+        "pro_short": "推荐/看好",
+        "mid_label": "视路况场景 / 客观实测",
+        "mid_short": "看场景/实测",
+        "con_label": "劝退慎买 / 警示安全与成本",
+        "con_short": "劝退/警示风险",
+        "stance_names": {
+            "明确支持/推荐": "明确推荐/看好",
+            "有条件支持": "有条件推荐",
+            "中立权衡/视情况": "看用车场景",
+            "客观陈述/经历分享": "真实车主实测",
+            "质疑问题前提/转移焦点": "质疑宣传前提",
+            "有条件反对/慎选": "慎买/防踩坑",
+            "明确反对/劝退": "明确劝退/看空",
+        },
+    },
+    "家居装修": {
+        "target": "采用该装修方案或家电配置",
+        "pro_label": "推荐采纳 / 实用真香",
+        "pro_short": "推荐采纳",
+        "mid_label": "看户型预算 / 施工复盘",
+        "mid_short": "看户型/复盘",
+        "con_label": "劝退避雷 / 警示智商税与返工",
+        "con_short": "劝退避雷",
+        "stance_names": {
+            "明确支持/推荐": "明确推荐做",
+            "有条件支持": "满足条件可做",
+            "中立权衡/视情况": "看户型预算",
+            "客观陈述/经历分享": "真实装修复盘",
+            "质疑问题前提/转移焦点": "质疑前提",
+            "有条件反对/慎选": "慎装/防增项",
+            "明确反对/劝退": "明确劝退避雷",
+        },
+    },
+    "医疗健康": {
+        "target": "采用该诊疗方式 / 体检或健康干预方案",
+        "pro_label": "推荐规范采纳 / 正向改善",
+        "pro_short": "推荐采纳",
+        "mid_label": "客观科普 / 视体质遵医嘱",
+        "mid_short": "科普/遵医嘱",
+        "con_label": "劝退慎做 / 警示副作用与智商税",
+        "con_short": "劝退/警示风险",
+        "stance_names": {
+            "明确支持/推荐": "明确推荐",
+            "有条件支持": "适应症下可行",
+            "中立权衡/视情况": "视体质遵医嘱",
+            "客观陈述/经历分享": "诊疗/科普记录",
+            "质疑问题前提/转移焦点": "质疑伪科学前提",
+            "有条件反对/慎选": "慎选/看风险",
+            "明确反对/劝退": "明确劝退避坑",
+        },
+    },
+    "金融保险": {
+        "target": "配置该金融产品 / 保险或理财策略",
+        "pro_label": "推荐配置 / 认可策略价值",
+        "pro_short": "推荐配置",
+        "mid_label": "算账权衡 / 视家庭风险敞口",
+        "mid_short": "算账/视情况",
+        "con_label": "劝退避坑 / 警示条款与亏损风险",
+        "con_short": "劝退避坑",
+        "stance_names": {
+            "明确支持/推荐": "明确推荐配置",
+            "有条件支持": "看条款可配",
+            "中立权衡/视情况": "算账看敞口",
+            "客观陈述/经历分享": "客观拆解/理赔",
+            "质疑问题前提/转移焦点": "质疑话术前提",
+            "有条件反对/慎选": "慎选/防坑",
+            "明确反对/劝退": "明确劝退避坑",
+        },
+    },
+    "职场考编": {
+        "target": "选择考公考编 / 跳槽或该职场路线",
+        "pro_label": "支持该路线 / 值得冲刺",
+        "pro_short": "支持该路线",
+        "mid_label": "看地区岗位 / 亲历复盘",
+        "mid_short": "看岗位/复盘",
+        "con_label": "劝退该路线 / 警示内卷与机会成本",
+        "con_short": "劝退/警示成本",
+        "stance_names": {
+            "明确支持/推荐": "明确推荐",
+            "有条件支持": "看岗位可行",
+            "中立权衡/视情况": "看个人阶段",
+            "客观陈述/经历分享": "一线职场经历",
+            "质疑问题前提/转移焦点": "质疑前提",
+            "有条件反对/慎选": "慎选该路线",
+            "明确反对/劝退": "明确劝退",
+        },
+    },
 }
 
 DEFAULT_STANCE_SPEC: dict[str, Any] = {
@@ -1824,28 +1932,28 @@ def _heuristic_tag_live_answer(raw: dict, target_title: str) -> dict:
     blob = f"{hl} {text[:600]}"
     length = len(text)
 
-    # 1. 角色推断
-    role_type = "旁观者/普通网友"
-    exp_depth = "轻度了解/道听途说"
-    interest_bias = "无明显利益冲突"
+    # 1. 角色推断（严格对齐 schema/tag_schema.json v1.2 枚举）
+    role_type = "旁观者/吃瓜路人"
+    exp_depth = "无实证信息"
+    interest_bias = "相对中立"
     if any(k in hl for k in ("律师", "医生", "教授", "博士", "研究员", "架构师", "主治", "法律", "金融", "经济")):
-        role_type = "专业人士/学者/律师/医生"
-        exp_depth = "多年资深/专业背景"
+        role_type = "专业人士/学术研究者"
+        exp_depth = "明确一手亲历"
     elif any(k in hl for k in ("测评", "自媒体", "博主", "MCN", "公众号", "关注", "专栏", "带货")) or any(
         k in text for k in ("点击下方卡片", "领券", "私信我", "评论区置顶", "限时优惠")
     ):
         role_type = "自媒体/测评/营销号"
         interest_bias = "利益相关/软文引流嫌疑"
-        exp_depth = "有一定实践/阶段性经验"
+        exp_depth = "参数搬运/云评测"
     elif any(k in blob for k in ("从业", "程序员", "工程师", "HR", "研发", "运营", "产品经理", "工厂", "一线", "业内", "公司干了", "做了十年")):
-        role_type = "行业从业者/内部视角"
-        exp_depth = "多年资深/专业背景" if any(k in blob for k in ("十年", "8年", "资深", "总监", "经理")) else "有一定实践/阶段性经验"
+        role_type = "行业从业者/内部人士"
+        exp_depth = "长期重度/多轮追更" if any(k in blob for k in ("十年", "8年", "资深", "总监", "经理")) else "明确一手亲历"
     elif any(k in text[:350] for k in ("我自己", "亲身经历", "我买了", "我刚", "开了三年", "干了", "我家", "去年我", "本人")):
-        role_type = "一线亲历者/当事人"
-        exp_depth = "深度一线亲历"
+        role_type = "一线亲历者/真实用户"
+        exp_depth = "明确一手亲历"
     elif any(k in text[:250] for k in ("准备买", "打算", "纠结", "想问", "观望")):
-        role_type = "潜在决策者/观望者"
-        exp_depth = "无直接经验/纯推演"
+        role_type = "潜在决策者/选购观望中"
+        exp_depth = "无实证信息"
     elif not author or author.startswith("知乎答主_"):
         role_type = "身份不明"
 
@@ -1947,7 +2055,7 @@ def _heuristic_tag_live_answer(raw: dict, target_title: str) -> dict:
     return {
         "author_profile": {
             "role_type": role_type,
-            "domain_fit": "直接相关" if role_short in ("一线亲历者", "行业从业者", "专业人士") else "泛相关/跨界",
+            "domain_fit": "普通经验分享" if role_short in ("一线亲历者", "行业从业者", "专业人士") else "无背景泛谈",
             "interest_bias": interest_bias,
             "experience_depth": exp_depth,
             "demographics_and_context": [hl.strip()[:18]] if hl.strip() else [],
@@ -1958,7 +2066,7 @@ def _heuristic_tag_live_answer(raw: dict, target_title: str) -> dict:
             "stance": stance,
             "emotion_level": emotion,
             "info_density": density,
-            "content_authenticity": "模板化/参数搬运/软文感" if interest_bias != "无明显利益冲突" else "真实个人表达",
+            "content_authenticity": "模板化/参数搬运/软文感" if interest_bias != "相对中立" else "常规个人观点",
             "one_line_summary": summary or "暂缺摘要",
             "atomic_claims": [{"aspect": aspect, "claim": summary or text[:40], "polarity": claim_pol}],
             "conditions": conditions,
@@ -1976,24 +2084,51 @@ def _heuristic_tag_live_answer(raw: dict, target_title: str) -> dict:
     }
 
 
-def _llm_tag_live_answer(raw: dict, target_title: str, llm_base: str, llm_key: str, llm_model: str) -> dict | None:
-    prompt = (
-        f"请对以下知乎回答输出严格 JSON（不要 markdown 代码块），锚定立场宾语：「{target_title}」。\n"
-        f"必须包含 author_profile(role_type, domain_fit, interest_bias, experience_depth, demographics_and_context, topic_facets), "
-        f"content_analysis(stance_target, stance, emotion_level[1-5], info_density[1-5], content_authenticity, one_line_summary, atomic_claims[{{aspect,claim,polarity}}], conditions, caveats_or_pitfalls), "
-        f"comment_crosscheck(comment_signal, comment_delta, credibility_adjustment), persona_query_index(persona_label, searchable_tags)。\n"
-        f"stance 仅限：明确支持/推荐|有条件支持|中立权衡/视情况|客观陈述/经历分享|质疑问题前提/转移焦点|有条件反对/慎选|明确反对/劝退。\n"
-        f"role_type 仅限：一线亲历者/当事人|行业从业者/内部视角|专业人士/学者/律师/医生|自媒体/测评/营销号|潜在决策者/观望者|旁观者/普通网友|身份不明。\n\n"
-        f"作者：{raw.get('author_name','')} | 简介：{raw.get('author_headline','')}\n"
-        f"正文：{raw.get('content_text','')[:900]}\n"
-        f"评论：{' / '.join((raw.get('top_comments') or [])[:3])}"
+STUDENT_SYSTEM_PROMPT = (
+    "你是知乎问答「回答者 × 观点 × 评论」正交精细打标引擎。"
+    "请根据输入的知乎回答/文章、作者简介、认证、赞评数据及精选评论，"
+    "严格输出一个可溯源、各维度正交的 JSON 对象，包含 author_profile、content_analysis、"
+    "comment_crosscheck、persona_query_index 四个顶级字段。禁止脑补未提及的人物背景，只输出合法 JSON。"
+)
+
+
+def _format_student_user_input(raw: dict, target_title: str) -> str:
+    comments = raw.get("top_comments") or []
+    comments_str = "\n".join(f"- {c}" for c in comments) if comments else "（无精选评论）"
+    target_line = f"【立场锚定宾语】{target_title}\n" if target_title else ""
+    return (
+        f"【问题/标题】{raw.get('title', '')}\n"
+        f"{target_line}"
+        f"【类型】{raw.get('content_type', 'Answer')} | 【发布/编辑】{raw.get('create_date', '')} / {raw.get('edit_date', '')}\n"
+        f"【作者】{raw.get('author_name', '')} | 【官方认证】{raw.get('author_badge_text') or '无'} | 【权威度】{raw.get('authority_level', '')}\n"
+        f"【作者简介】{raw.get('author_headline') or '无'}\n"
+        f"【互动】赞同 {raw.get('vote_up_count', 0)} / 评论 {raw.get('comment_count', 0)}\n"
+        f"【正文】\n{(raw.get('content_text') or '')[:1400]}\n"
+        f"【精选评论】\n{comments_str}"
     )
+
+
+def _llm_tag_live_answer(raw: dict, target_title: str, llm_base: str, llm_key: str, llm_model: str) -> dict | None:
+    is_student = any(k in llm_model.lower() for k in ("zhihulens", "v04", "v03", "lora"))
+    if is_student:
+        # 与微调后的 ZhihuLens Qwen3 LoRA v0.4 训练集 100% 同分布短 Prompt（节省 ~65% 输入 Token）
+        sys_msg = STUDENT_SYSTEM_PROMPT
+        user_msg = _format_student_user_input(raw, target_title)
+    else:
+        sys_msg = STUDENT_SYSTEM_PROMPT
+        user_msg = (
+            _format_student_user_input(raw, target_title)
+            + "\n\n【严格枚举提醒】stance 仅限：明确支持/推荐|有条件支持|中立权衡/视情况|客观陈述/经历分享|质疑问题前提/转移焦点|有条件反对/慎选|明确反对/劝退；"
+            + "role_type 仅限：一线亲历者/真实用户|行业从业者/内部人士|专业人士/学术研究者|自媒体/测评/营销号|潜在决策者/选购观望中|旁观者/吃瓜路人|身份不明；"
+            + "comment_signal 仅限：同经历交叉印证|补充盲区/指出缺点|质疑打脸/明显反驳|正反争议分化|常规互动/无实质增量|暂无评论。"
+            + "只输出纯 JSON，不要 markdown 代码块。"
+        )
     body = {
         "model": llm_model,
-        "temperature": 0.1,
+        "temperature": 0.0,
         "messages": [
-            {"role": "system", "content": "你是严谨的知乎正交标注模型，只输出合法 JSON 对象。"},
-            {"role": "user", "content": prompt},
+            {"role": "system", "content": sys_msg},
+            {"role": "user", "content": user_msg},
         ],
     }
     try:
@@ -2003,98 +2138,142 @@ def _llm_tag_live_answer(raw: dict, target_title: str, llm_base: str, llm_key: s
             headers={"Content-Type": "application/json", "Authorization": f"Bearer {llm_key}"},
             method="POST",
         )
-        with urllib.request.urlopen(req, timeout=25) as resp:
+        with urllib.request.urlopen(req, timeout=35) as resp:
             data = json.loads(resp.read().decode("utf-8"))
-        content = data["choices"][0]["message"]["content"].strip()
+        content = re.sub(r"<think>.*?</think>", "", data["choices"][0]["message"]["content"], flags=re.S).strip()
         m = re.search(r"\{[\s\S]*\}", content)
         if not m:
             return None
         parsed = json.loads(m.group(0))
         if "author_profile" in parsed and "content_analysis" in parsed and "persona_query_index" in parsed:
-            parsed.setdefault("comment_crosscheck", {"comment_signal": "暂无评论", "comment_delta": [], "credibility_adjustment": "无明显影响"})
+            parsed.setdefault("comment_crosscheck", {"comment_signal": "暂无评论", "comment_delta": [], "credibility_adjustment": "保持中性"})
             return parsed
     except Exception:
         return None
     return None
 
 
-def analyze_live_question(url_or_id: str, limit: int = 35) -> dict:
-    raw_in = (url_or_id or "").strip()
+def analyze_live_question(url_or_query: str, limit: int = 35) -> dict:
+    """通用实时透视：既支持粘贴任意知乎问题 URL/ID，也支持直接输入任意搜索关键词/问题！"""
+    raw_in = (url_or_query or "").strip()
+    if len(raw_in) < 2:
+        raise ValueError("请输入知乎问题链接（如 https://www.zhihu.com/question/397751632）或任意搜索关键词。")
+
     m = re.search(r"zhihu\.com/question/(\d+)", raw_in)
-    if m:
-        qid = m.group(1)
-    elif re.fullmatch(r"\d{6,15}", raw_in):
-        qid = raw_in
-    else:
-        raise ValueError("请输入有效的知乎问题链接，例如 https://www.zhihu.com/question/397751632")
-
-    q_url = f"https://www.zhihu.com/question/{qid}"
-    qa_items = _fetch_question_answers_official(q_url, limit=min(max(limit, 10), 45))
-    if not qa_items:
-        raise RuntimeError("未从知乎接口获取到该问题下的有效回答摘要，请确认问题链接是否正确。")
-
-    # 尝试通过站内搜索补充问题标题、高赞作者简介与精选评论
-    search_enriched: dict[str, dict] = {}
-    inferred_title = ""
-    first_snip = _clean_zhihu_text(qa_items[0].get("Summary") or "")[:24]
-    for q_try in [qid, first_snip]:
-        if not q_try:
-            continue
-        s_items = _fetch_zhihu_search_official(q_try, count=10)
-        for it in s_items:
-            u = str(it.get("Url") or "")
-            t = _clean_zhihu_text(it.get("Title") or "")
-            cid = str(it.get("ContentID") or "")
-            if f"/question/{qid}" in u or cid in {str(x.get("ContentToken") or "") for x in qa_items}:
-                if t and not inferred_title:
-                    inferred_title = t
-                if cid:
-                    search_enriched[cid] = it
-        if inferred_title:
-            break
-
-    clean_title = re.sub(r"\s*[-–—]\s*知乎\s*$", "", inferred_title).strip() if inferred_title else f"知乎问题 #{qid}"
-    short_dom_title = clean_title[:12] + ("…" if len(clean_title) > 12 else "")
-    domain_name = f"实时透视·{short_dom_title}"
+    qid = m.group(1) if m else (raw_in if re.fullmatch(r"\d{6,15}", raw_in) else "")
 
     raw_records: list[dict] = []
-    seen_tokens: set[str] = set()
-    for it in qa_items:
-        token = str(it.get("ContentToken") or "").strip()
-        summary = _clean_zhihu_text(it.get("Summary") or "")
-        if not token or not summary or token in seen_tokens:
-            continue
-        seen_tokens.add(token)
-        rich = search_enriched.get(token) or {}
-        comments = [
-            _clean_zhihu_text(c.get("Content") or "")
-            for c in (rich.get("CommentInfoList") or [])
-            if c.get("Content")
-        ][:5]
-        edit_ts = rich.get("EditTime")
-        c_date = time.strftime("%Y-%m-%d", time.localtime(edit_ts)) if isinstance(edit_ts, (int, float)) and edit_ts > 0 else ""
-        content_full = _clean_zhihu_text(rich.get("ContentText") or "")
-        raw_records.append({
-            "sample_id": f"LiveQ{qid}_Ans_{token}",
-            "domain": domain_name,
-            "query": clean_title,
-            "title": clean_title,
-            "content_type": it.get("ContentType") or "Answer",
-            "url": it.get("Url") or f"{q_url}/answer/{token}",
-            "author_name": (rich.get("AuthorName") or f"知乎答主_{token[-4:]}").strip(),
-            "author_headline": (rich.get("AuthorHeadline") or "").strip(),
-            "author_badge_text": (rich.get("AuthorBadgeText") or "").strip(),
-            "authority_level": str(rich.get("AuthorityLevel") or ""),
-            "vote_up_count": int(rich.get("VoteUpCount") or 0),
-            "comment_count": int(rich.get("CommentCount") or 0),
-            "create_date": c_date,
-            "edit_date": c_date,
-            "content_text": content_full if len(content_full) > len(summary) else summary,
-            "top_comments": comments,
-        })
+    search_enriched_cnt = 0
+    q_url = ""
+
+    if qid:
+        # 模式 A：指定知乎问题链接 -> 拉取该母问题下长/中/短全量回答 + 站内搜索富字段补全
+        q_url = f"https://www.zhihu.com/question/{qid}"
+        qa_items = _fetch_question_answers_official(q_url, limit=min(max(limit, 10), 45))
+        if not qa_items:
+            raise RuntimeError("未从知乎接口获取到该问题下的有效回答摘要，请确认问题链接是否正确。")
+
+        search_enriched: dict[str, dict] = {}
+        inferred_title = ""
+        first_snip = _clean_zhihu_text(qa_items[0].get("Summary") or "")[:24]
+        for q_try in [qid, first_snip]:
+            if not q_try:
+                continue
+            s_items = _fetch_zhihu_search_official(q_try, count=10)
+            for it in s_items:
+                u = str(it.get("Url") or "")
+                t = _clean_zhihu_text(it.get("Title") or "")
+                cid = str(it.get("ContentID") or "")
+                if f"/question/{qid}" in u or cid in {str(x.get("ContentToken") or "") for x in qa_items}:
+                    if t and not inferred_title:
+                        inferred_title = t
+                    if cid:
+                        search_enriched[cid] = it
+            if inferred_title:
+                break
+        search_enriched_cnt = len(search_enriched)
+        clean_title = re.sub(r"\s*[-–—]\s*知乎\s*$", "", inferred_title).strip() if inferred_title else f"知乎问题 #{qid}"
+        short_dom_title = clean_title[:12] + ("…" if len(clean_title) > 12 else "")
+        domain_name = f"实时透视·{short_dom_title}"
+
+        seen_tokens: set[str] = set()
+        for it in qa_items:
+            token = str(it.get("ContentToken") or "").strip()
+            summary = _clean_zhihu_text(it.get("Summary") or "")
+            if not token or not summary or token in seen_tokens:
+                continue
+            seen_tokens.add(token)
+            rich = search_enriched.get(token) or {}
+            comments = [
+                _clean_zhihu_text(c.get("Content") or "")
+                for c in (rich.get("CommentInfoList") or [])
+                if c.get("Content")
+            ][:5]
+            edit_ts = rich.get("EditTime")
+            c_date = time.strftime("%Y-%m-%d", time.localtime(edit_ts)) if isinstance(edit_ts, (int, float)) and edit_ts > 0 else ""
+            content_full = _clean_zhihu_text(rich.get("ContentText") or "")
+            raw_records.append({
+                "sample_id": f"LiveQ{qid}_Ans_{token}",
+                "domain": domain_name,
+                "query": clean_title,
+                "title": clean_title,
+                "content_type": it.get("ContentType") or "Answer",
+                "url": it.get("Url") or f"{q_url}/answer/{token}",
+                "author_name": (rich.get("AuthorName") or f"知乎答主_{token[-4:]}").strip(),
+                "author_headline": (rich.get("AuthorHeadline") or "").strip(),
+                "author_badge_text": (rich.get("AuthorBadgeText") or "").strip(),
+                "authority_level": str(rich.get("AuthorityLevel") or ""),
+                "vote_up_count": int(rich.get("VoteUpCount") or 0),
+                "comment_count": int(rich.get("CommentCount") or 0),
+                "create_date": c_date,
+                "edit_date": c_date,
+                "content_text": content_full if len(content_full) > len(summary) else summary,
+                "top_comments": comments,
+            })
+    else:
+        # 模式 B：任意自然语言关键词/问题搜索 -> 实时检索高相关知乎回答（带作者/赞评/精选评论）
+        clean_title = raw_in
+        short_dom_title = clean_title[:12] + ("…" if len(clean_title) > 12 else "")
+        domain_name = f"实时透视·{short_dom_title}"
+        s_items = _fetch_zhihu_search_official(clean_title, count=min(max(limit, 10), 20))
+        if not s_items:
+            raise RuntimeError(f"未搜索到与「{clean_title}」相关的知乎回答，请尝试换一组关键词。")
+        seen_cids: set[str] = set()
+        for idx, it in enumerate(s_items):
+            cid = str(it.get("ContentID") or f"s{idx}").strip()
+            content_full = _clean_zhihu_text(it.get("ContentText") or "")
+            if not content_full or cid in seen_cids:
+                continue
+            seen_cids.add(cid)
+            comments = [
+                _clean_zhihu_text(c.get("Content") or "")
+                for c in (it.get("CommentInfoList") or [])
+                if c.get("Content")
+            ][:5]
+            edit_ts = it.get("EditTime")
+            c_date = time.strftime("%Y-%m-%d", time.localtime(edit_ts)) if isinstance(edit_ts, (int, float)) and edit_ts > 0 else ""
+            raw_records.append({
+                "sample_id": f"LiveS_{abs(hash(clean_title)) % 100000}_{cid}",
+                "domain": domain_name,
+                "query": clean_title,
+                "title": _clean_zhihu_text(it.get("Title") or clean_title),
+                "content_type": it.get("ContentType") or "Answer",
+                "url": it.get("Url") or "",
+                "author_name": (it.get("AuthorName") or "知乎匿名答主").strip(),
+                "author_headline": (it.get("AuthorHeadline") or "").strip(),
+                "author_badge_text": (it.get("AuthorBadgeText") or "").strip(),
+                "authority_level": str(it.get("AuthorityLevel") or ""),
+                "vote_up_count": int(it.get("VoteUpCount") or 0),
+                "comment_count": int(it.get("CommentCount") or 0),
+                "create_date": c_date,
+                "edit_date": c_date,
+                "content_text": content_full,
+                "top_comments": comments,
+            })
+        search_enriched_cnt = len(raw_records)
 
     if not raw_records:
-        raise RuntimeError("拉取到的回答内容均为空，暂时无法透视该问题。")
+        raise RuntimeError("拉取到的回答内容均为空，暂时无法透视该主题。")
 
     llm_key = os.environ.get("LLM_API_KEY", "").strip()
     llm_base = os.environ.get("LLM_BASE_URL", "").strip()
@@ -2109,12 +2288,14 @@ def analyze_live_question(url_or_id: str, limit: int = 35) -> dict:
         return {"raw": rec, "tags": tags}
 
     if llm_key and llm_base and llm_model:
-        with ThreadPoolExecutor(max_workers=6) as ex:
+        # 指向单卡 Colab 小模型隧道时控制并发为 2 避免队列超时，云端大模型用 6 并发
+        workers = 2 if any(k in llm_model.lower() for k in ("zhihulens", "v04", "lora")) else 6
+        with ThreadPoolExecutor(max_workers=workers) as ex:
             tagged_rows = list(ex.map(tag_one, raw_records))
-        lbl_source = f"实时大模型标注 ({llm_model})"
+        lbl_source = f"实时小模型精标 ({llm_model})" if workers == 2 else f"实时大模型精标 ({llm_model})"
     else:
         tagged_rows = [tag_one(r) for r in raw_records]
-        lbl_source = "实时快速结构化引擎（配置 LLM_API_KEY 自动切换大模型精标）"
+        lbl_source = "实时快速结构化引擎（配置 v0.4 小模型 LLM_BASE_URL 自动切换精标）"
 
     _LIVE_TOPICS[domain_name] = tagged_rows
     _LIVE_STANCE_SPECS[domain_name] = _infer_live_stance_spec(clean_title)
@@ -2126,6 +2307,6 @@ def analyze_live_question(url_or_id: str, limit: int = 35) -> dict:
         "question_url": q_url,
         "title": clean_title,
         "count": len(tagged_rows),
-        "enriched_count": len(search_enriched),
+        "enriched_count": search_enriched_cnt,
         "label_source": lbl_source,
     }

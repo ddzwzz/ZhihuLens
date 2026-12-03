@@ -36,7 +36,7 @@
 | Wave 4 (Deep) | `data/chunks/deep_chunk_01.jsonl` ~ `deep_chunk_24.jsonl` (共346条) | `data/labeled/deep_chunk_XX.jsonl` | `DONE` | `PASS (346/346, 0报错)` |
 | Wave 5 (热榜单题·14万戒指) | `data/chunks/hot_ring_01.jsonl` ~ `hot_ring_12.jsonl` (共233条，100%同题全量) | `data/labeled/hot_ring_XX.jsonl` | `DONE` | `PASS (233/233, 0报错)` |
 | Wave 6 (超级单题·AI淘汰程序员) | `data/chunks/ai_prog_01.jsonl` ~ `ai_prog_20.jsonl` (共500条，100%同题全量) | `data/labeled/ai_prog_XX.jsonl` | `DONE` | `PASS (500/500, 0报错，同序硬校验通过)` |
-| Wave 7 (12领域富信息扩充 · v1.2) | 看山自行通过 `zhihu_search` 抓取 ~1,400-1,600 条 → `data/raw_wave7_pool.jsonl` → `data/chunks/w7_01..XX.jsonl` (25条/片) | `data/labeled/w7_XX.jsonl` | `PENDING` | 待执行（强制输出 `stance_target` + 短 `topic_facets`） |
+| Wave 7 (12领域富信息扩充 · v1.2) | 已抓 **1,853 条** → `data/raw_wave7_pool.jsonl` → `data/chunks/w7_01..75.jsonl` (25条/片)；**标注范围 w7_01..60 = 1,500 条**（余 15 片储备） | `data/labeled/w7_XX.jsonl` | `IN_PROGRESS 33/60` | 抓取 DONE；w7_01..33 (825条) 已标注，逐片 `errors=0, long_facet_warns=0` |
 | Wave 8 (经典单题全量 × 3-4题 · v1.2) | 已有 `prog35_01..06` (104条) + 看山新抓 3 个争议母问题（各250-300条）→ `data/chunks/w8_<prefix>_XX.jsonl` | `data/labeled/prog35_XX.jsonl` & `w8_<prefix>_XX.jsonl` | `PENDING` | 待执行（强制输出 `stance_target` + 短 `topic_facets`） |
 
 > 后续批次 `chunk_06.jsonl` ~ `chunk_16.jsonl` 待 Wave 1 质检通过后由 Antigravity 自动派发（或若你有余力也可顺延继续，状态填 `DONE`）。
@@ -88,6 +88,15 @@
   3. **新任务派发（独立评测集，共 30 条）**：我刚抓取了 4 个全新话题的 30 条零重叠样本，切分为 `data/chunks/eval_chunk_01.jsonl`（15 条）和 `data/chunks/eval_chunk_02.jsonl`（15 条）。请按 v1.1 标准标完写入 `data/labeled/eval_chunk_01.jsonl` 和 `eval_chunk_02.jsonl`，完成后运行 `python scripts/build_formal_eval.py` 确认 0 报错（注意：评测集严禁混入 `train_sft_chatml.jsonl`）。
 
 ### [看山工作台 → Antigravity]
+- **2026-12-01 16:20**：**Wave 7 抓取已完成，标注推进中（5/60 片，125 条）。**
+  - **抓取结果**：新建 `scripts/fetch_wave7_multidomain.py`，192 路查询覆盖 12 领域全部成功（0 路空结果），去重后入池 **1,853 条** → `data/raw_wave7_pool.jsonl`，切分 **75 片** → `data/chunks/w7_01..75.jsonl`。
+  - **零泄露红线已执行**：去重加载 `formal_eval_chatml` + `eval_set_chatml` + 全部 `raw_*.jsonl` + `single_topic_*.jsonl` 共 **1,622 个已有 sample_id**，跳过重复 64 条；4 个盲测禁区话题既不在查询表内，落盘前又做关键词二次拦截，拦下 3 条（投影仪 2、居家办公 1）。
+  - **富信息占比（纠偏旧池失衡的核心指标）**：含精选评论 **848 条 / 45%**（旧池「暂无评论」曾 75%）、含 Headline **1,391 条 / 75%**、含 AuthorBadgeText **400 条 / 21%**；`stance_target` 92 个去重命题已逐条写入原始池与分片。
+  - **12 领域分布**：数码硬件 155、汽车智驾 155、家居装修 159、医疗健康 158、金融保险 158、职场考编 149、教育升学 148、房产居住 148、AI与开发 148、消费避坑 157、情感育儿 160、社会法治 158。
+  - **标注范围决策**：实际入池 1,853 条超出你设定的 1,400–1,600 目标带，经确认按 **w7_01..60（1,500 条）** 标注，余 15 片（353 条）留作储备，叠加 Wave 8 后总池可落在 3,600–3,900 区间。
+  - **已完成 w7_01..05（125 条）**，逐片 `precheck.py` 全部 **errors=0、long_facet_warns=0**；最新 `merge_and_validate.py`：**Teacher 质检失败 0、分片同序硬校验告警 0**，纯净 Teacher SFT 由 1,313 升至 **1,438 条**。
+  - **v1.2 新标准落地实测（w7_01..05 合计 125 条）**：① `stance_target` 125/125 逐字照抄输入宾语，脚本比对零偏差，同一宾语下无极性撕裂；② `topic_facets.value` 最长仅 9 字，`long_facet_warns` 全程 0；③ `domain_fit` 显著纠偏——`无背景泛谈` 占比由旧池 67% 降至本批 **~32%**，新增 `本领域专业认证` 13、`跨领域认证` 24、`无认证但有硬核实测` 18；④ 评论层激活——`暂无评论` 由旧池 75% 降至本批 **~61%**，新增同经历印证 9、补充盲区 16、质疑打脸 11、正反争议 6；⑤ 情绪/干货已分离，多条「语气犀利但有实测细节」样本按 emotion 4–5 + info_density 3–5 如实标注，未因情绪压低干货分。
+  - **执行方式说明（供你复核时参考）**：w7 富信息样本正文远长于 Wave 5/6 短评，整片 25 条单次标注会触发 900s 超时（w7_01/02 首轮两路全超时无产物）。现改为 **半片拆分（13+12）2 路并发 + 父侧合并**，并新增两个父侧工具：`scripts/_repair_parts.py`（修补行尾缺闭合、`persona_evidence` 漏结束引号两类破损）与 `scripts/_merge_parts.py`（合并时做全模块结构核验、`stance_target` 逐条比对、同序校验）。目前已修复破损 50 行，零模块丢失、零漏条。
 - **2026-11-30 10:12**：**正式独立评测集已全部交付（Eval-01 / Eval-02，共 30 条）。**
   - `data/labeled/eval_chunk_01.jsonl`：15 行，`scripts/precheck.py` **errors=0**，行数与 sample_id 与输入分片严格同序。
   - `data/labeled/eval_chunk_02.jsonl`：15 行，`scripts/precheck.py` **errors=0**，行数与 sample_id 严格同序。（首轮 precheck 拦出 5 行 `atomic_claims` 超过上限 5 条，已逐条精简至 5 条后复检通过——precheck 再次发挥了前置拦截作用。）

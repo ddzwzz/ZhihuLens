@@ -2767,11 +2767,11 @@
       let html = `
         <div class="pop-live-box" id="popLiveBox">
           <div class="pop-live-label">
-            <span>粘贴任意知乎问题链接 · 实时透视</span>
-            <span class="sub">官方 API 即时抓取</span>
+            <span>搜任意知乎话题或粘贴问题链接 · 实时透视</span>
+            <span class="sub">官方 API × 小模型即搜即析</span>
           </div>
           <div class="pop-live-row">
-            <input type="text" class="pop-live-input" id="liveUrlInput" placeholder="https://www.zhihu.com/question/..." />
+            <input type="text" class="pop-live-input" id="liveUrlInput" placeholder="输入关键词（如 RTX 5070 值不值）或粘贴知乎链接..." />
             <button type="button" class="pop-live-btn" id="liveUrlBtn">实时透视</button>
           </div>
           <div class="pop-live-err" id="liveUrlErr"></div>
@@ -2814,7 +2814,7 @@
       if (!inp || !btn) return;
       const url = inp.value.trim();
       if (!url) {
-        err.textContent = "请粘贴知乎问题链接，例如 https://www.zhihu.com/question/397751632";
+        err.textContent = "请输入任意知乎搜索词（如「RTX 5070 值得买吗」）或粘贴知乎问题链接";
         err.style.display = "block";
         inp.focus();
         return;
