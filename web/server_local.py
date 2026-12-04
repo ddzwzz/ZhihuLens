@@ -100,6 +100,29 @@ class Handler(BaseHTTPRequestHandler):
                 self._redirect(f"/?{err_q}")
             return
 
+        if parsed.path == "/api/shared_topics":
+            qs = urllib.parse.parse_qs(parsed.query)
+            limit = int((qs.get("limit") or ["30"])[0])
+            self._send_json({
+                "items": engine.list_shared_topics(limit=limit),
+                "backend": engine.cache_store.backend_name(),
+            })
+            return
+
+        if parsed.path.startswith("/api/live_job/"):
+            job_id = parsed.path[len("/api/live_job/"):].strip("/")
+            qs = urllib.parse.parse_qs(parsed.query)
+            last_done = int((qs.get("last_done") or ["-1"])[0])
+            hide_pe = (qs.get("hide_pure_emotion") or ["true"])[0].lower() == "true"
+            res = engine.get_live_job_status(
+                job_id=job_id,
+                last_done=last_done,
+                session_id=sid,
+                hide_pure_emotion=hide_pe,
+            )
+            self._send_json(res)
+            return
+
         if parsed.path == "/api/stream_live_url":
             qs = urllib.parse.parse_qs(parsed.query)
             url_q = (qs.get("url") or [""])[0]
@@ -174,10 +197,27 @@ class Handler(BaseHTTPRequestHandler):
             self._send_json(res)
             return
 
+        if parsed.path == "/api/live_job":
+            try:
+                res = engine.start_live_job(
+                    url_or_query=payload.get("url", ""),
+                    limit=int(payload.get("limit", 100)),
+                    force_refresh=bool(payload.get("force_refresh", False)),
+                    continue_from_cache=bool(payload.get("continue_from_cache", False)),
+                    hide_pure_emotion=bool(payload.get("hide_pure_emotion", True)),
+                    session_id=sid,
+                )
+                self._send_json(res)
+            except ValueError as e:
+                self._send_json({"detail": str(e)}, 400)
+            except Exception as e:
+                self._send_json({"detail": str(e)}, 502)
+            return
+
         if parsed.path == "/api/analyze_live_url":
             try:
                 res = engine.analyze_live_question(
-                    url_or_id=payload.get("url", ""),
+                    url_or_query=payload.get("url", ""),
                     limit=int(payload.get("limit", 35)),
                 )
                 self._send_json(res)

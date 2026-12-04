@@ -238,6 +238,7 @@
     .topic-cmd {
       position: relative;
       flex: 1;
+      min-width: 0;
       max-width: 470px;
     }
     .topic-trigger {
@@ -2382,6 +2383,110 @@
       z-index: 260;
     }
     .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* 社区共享缓存 & 单题全量深挖微操作条 */
+    .pop-shared-tag {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--emerald-soft);
+      color: var(--emerald);
+      border: 1px solid var(--emerald-border);
+      margin-right: 6px;
+      vertical-align: 1px;
+    }
+    .live-action-bar {
+      display: none;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin: 10px 0 4px;
+      padding: 8px 12px;
+      border-radius: 12px;
+      background: var(--surface-2, rgba(248, 250, 252, 0.85));
+      border: 1px solid var(--hairline);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    [data-theme="dark"] .live-action-bar { background: rgba(30, 41, 59, 0.6); }
+    .live-action-bar.show { display: flex; }
+    .live-action-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid var(--zhihu-border);
+      background: var(--zhihu-soft);
+      color: var(--zhihu);
+      transition: all 0.16s var(--ease);
+    }
+    .live-action-btn:hover { background: var(--zhihu); color: #fff; }
+    .live-action-btn.ghost {
+      border-color: var(--hairline-strong);
+      background: var(--surface);
+      color: var(--ink-2);
+    }
+    .live-action-btn.ghost:hover { border-color: var(--zhihu); color: var(--zhihu); }
+    .shared-quick-strip {
+      display: none;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin: 0 0 12px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .shared-quick-strip.show { display: flex; }
+    .shared-q-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-right: 2px;
+    }
+    .shared-q-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--hairline-strong);
+      color: var(--ink-2);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.16s var(--ease);
+      max-width: 240px;
+    }
+    .shared-q-chip:hover {
+      border-color: var(--zhihu);
+      color: var(--zhihu);
+      background: var(--zhihu-soft);
+    }
+    .shared-q-chip.active {
+      border-color: var(--zhihu);
+      background: var(--zhihu-soft);
+      color: var(--zhihu);
+      font-weight: 600;
+    }
+    .shared-q-chip span.sq-t {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .shared-q-chip span.sq-c {
+      font-size: 11px;
+      color: var(--muted);
+      flex-shrink: 0;
+    }
   </style>
 </head>
 <body>
@@ -2489,6 +2594,9 @@
       </span>
     </div>
 
+    <!-- 社区刚透视轻入口条（有共享缓存时自动浮现，0费用秒开） -->
+    <div class="shared-quick-strip" id="sharedQuickStrip"></div>
+
     <!-- 第一屏 A：单题全景主角台 -->
     <section class="hero-card">
       <div class="hero-top-meta">
@@ -2509,6 +2617,9 @@
       </div>
 
       <h1 class="hero-title" id="heroTitle">正在加载知乎问题全景...</h1>
+
+      <!-- 实时/共享话题专属微操作条（继续深挖全量 / 刷新最新 / 关键词一键下钻单题全量） -->
+      <div class="live-action-bar" id="liveActionBar"></div>
 
       <!-- 编辑部速读：一句话结论 + 最大分歧 -->
       <div class="digest" id="digestBox" style="display:none;"></div>
@@ -2742,6 +2853,7 @@
     let allItemsCache = [];
     let visibleCount = 6;
     let domainsMeta = [];
+    let sharedTopicsMeta = [];
     let totalSamplesMeta = 0;
 
     function esc(s) {
@@ -2802,8 +2914,38 @@
       document.getElementById("topicTrigger").setAttribute("aria-expanded", String(open));
     }
 
+    function renderSharedQuickStrip() {
+      const strip = document.getElementById("sharedQuickStrip");
+      if (!strip) return;
+      if (!sharedTopicsMeta.length) {
+        strip.classList.remove("show");
+        strip.innerHTML = "";
+        return;
+      }
+      const top = sharedTopicsMeta.slice(0, 5);
+      strip.classList.add("show");
+      strip.innerHTML = `
+        <span class="shared-q-label">
+          <svg class="ic" viewBox="0 0 24 24" style="width:13px;height:13px;color:var(--emerald);"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>其他人刚搜过（秒开）</span>
+        </span>
+        ${top.map(s => `
+          <button type="button" class="shared-q-chip ${currentDomain === s.domain ? 'active' : ''}" data-shared-dom="${esc(s.domain)}" title="${esc(s.title)}（${s.count} 条 · ${esc(s.time_ago || '近期')}）">
+            <span class="sq-t">${esc(s.title)}</span>
+            <span class="sq-c num">${s.count}条</span>
+          </button>
+        `).join("")}`;
+      strip.querySelectorAll(".shared-q-chip").forEach(b => {
+        b.addEventListener("click", () => {
+          const dom = b.getAttribute("data-shared-dom");
+          if (dom && dom !== currentDomain) onSelectTopic(dom);
+        });
+      });
+    }
+
     function renderTopicPopover() {
-      const singles = domainsMeta.filter(d => d.is_single && d.count >= 5);
+      const sharedDomSet = new Set(sharedTopicsMeta.map(s => s.domain));
+      const singles = domainsMeta.filter(d => d.is_single && d.count >= 5 && !sharedDomSet.has(d.name));
       const domains = domainsMeta.filter(d => !d.is_single);
       const pop = document.getElementById("topicPopover");
 
@@ -2828,18 +2970,39 @@
           </button>`;
       };
 
+      const sharedItemHtml = (s) => {
+        const sel = currentDomain === s.domain ? "selected" : "";
+        const tagTxt = s.qid ? (s.is_complete ? "单题全量" : "单题缓存") : "共享缓存";
+        const sub = `支持 ${s.pro_pct}% · 反对 ${s.con_pct}% · ${s.time_ago || "近期"}`;
+        return `
+          <button type="button" class="pop-item ${sel}" data-topic="${esc(s.domain)}" role="option" aria-selected="${sel ? 'true' : 'false'}">
+            <div class="pop-item-main">
+              <div class="pop-item-name"><span class="pop-shared-tag">${tagTxt}</span>${esc(s.title)}</div>
+              <div class="pop-item-sub">${esc(sub)}</div>
+            </div>
+            <div class="pop-item-meta">
+              <span class="pop-cnt num">${s.count} 条</span>
+              ${sel ? `<svg class="ic" viewBox="0 0 24 24" style="color:var(--zhihu);width:14px;height:14px;"><polyline points="20 6 9 17 4 12"/></svg>` : ""}
+            </div>
+          </button>`;
+      };
+
       let html = `
         <div class="pop-live-box" id="popLiveBox">
           <div class="pop-live-label">
-            <span>搜任意知乎话题或粘贴问题链接 · 实时透视</span>
-            <span class="sub">官方 API × 小模型即搜即析</span>
+            <span>粘贴知乎问题链接（分页拉全量）或搜关键词</span>
+            <span class="sub">同题自动命中共享缓存 · 0费用秒开</span>
           </div>
           <div class="pop-live-row">
-            <input type="text" class="pop-live-input" id="liveUrlInput" placeholder="输入关键词（如 RTX 5070 值不值）或粘贴知乎链接..." />
+            <input type="text" class="pop-live-input" id="liveUrlInput" placeholder="粘贴知乎问题链接（拉全量）或输入关键词（如 RTX 5070 值不值）..." />
             <button type="button" class="pop-live-btn" id="liveUrlBtn">实时透视</button>
           </div>
           <div class="pop-live-err" id="liveUrlErr"></div>
         </div>`;
+      if (sharedTopicsMeta.length) {
+        html += `<div class="pop-group-title">社区共创 · 其他人搜过的问题（秒开省费）</div>`;
+        html += sharedTopicsMeta.map(s => sharedItemHtml(s)).join("");
+      }
       if (singles.length) {
         html += `<div class="pop-group-title">单问题全量透视（覆盖短/中/长全部回答）</div>`;
         html += singles.map(d => itemHtml(d)).join("");
@@ -2872,7 +3035,15 @@
     }
 
     let activeLiveStream = null;
+    let activePollTimer = null;
+    let activePollSeq = 0;
+
     function closeActiveLiveStream() {
+      activePollSeq++;
+      if (activePollTimer) {
+        clearTimeout(activePollTimer);
+        activePollTimer = null;
+      }
       if (activeLiveStream) {
         try { activeLiveStream.close(); } catch (_) {}
         activeLiveStream = null;
@@ -2881,129 +3052,242 @@
       if (sb) sb.classList.remove("show");
     }
 
-    async function submitLiveUrl() {
+    function resetTopicViewState() {
+      selectedDynamicTags = [];
+      selectedCondTags = [];
+      condNavOpen = false;
+      focusedRole = "";
+      spectrumMode = "all";
+      railMode = "auto";
+      poolFilter = "all";
+      campFilter = "";
+      showAllAspects = false;
+      visibleCount = 6;
+      document.getElementById("personaInput").value = "";
+      document.getElementById("queryInput").value = "";
+      document.getElementById("askInput").value = "";
+      document.getElementById("askAnswer").style.display = "none";
+      const tray = document.getElementById("condNavTray");
+      if (tray) tray.classList.remove("open");
+      const cBtn = document.getElementById("condNavToggleBtn");
+      if (cBtn) { cBtn.classList.remove("active"); cBtn.setAttribute("aria-expanded", "false"); }
+      syncPoolFilterUI();
+    }
+
+    async function refreshMetaList() {
+      try {
+        const metaRes = await fetch("/api/meta");
+        const meta = await metaRes.json();
+        domainsMeta = meta.domains || [];
+        sharedTopicsMeta = meta.shared_topics || [];
+        totalSamplesMeta = meta.total_samples || 0;
+        renderSharedQuickStrip();
+        renderTopicPopover();
+      } catch (_) {}
+    }
+
+    async function submitLiveUrl(customInput = "", opts = {}) {
       const inp = document.getElementById("liveUrlInput");
       const btn = document.getElementById("liveUrlBtn");
       const err = document.getElementById("liveUrlErr");
-      if (!inp || !btn) return;
-      const url = inp.value.trim();
+      const url = (customInput || (inp ? inp.value : "")).trim();
       if (!url) {
-        err.textContent = "请输入任意知乎搜索词（如「RTX 5070 值得买吗」）或粘贴知乎问题链接";
-        err.style.display = "block";
-        inp.focus();
+        if (err) {
+          err.textContent = "请输入任意知乎搜索词（如「RTX 5070 值得买吗」）或粘贴知乎问题链接";
+          err.style.display = "block";
+        }
+        if (inp) inp.focus();
         return;
       }
-      err.style.display = "none";
-      btn.disabled = true;
-      btn.textContent = "连接中…";
+      if (err) err.style.display = "none";
+      if (btn) { btn.disabled = true; btn.textContent = "连接中…"; }
       closeActiveLiveStream();
+      const mySeq = ++activePollSeq;
 
+      const isQuestionUrl = /zhihu\.com\/question\/\d+/.test(url) || /^\d{6,15}$/.test(url);
+      const limit = opts.limit || (isQuestionUrl ? 100 : 30);
       const hidePe = document.getElementById("chkHidePureEmo").checked;
-      const qs = new URLSearchParams({ url, limit: "30", hide_pure_emotion: String(hidePe) });
-      const es = new EventSource("/api/stream_live_url?" + qs.toString());
-      activeLiveStream = es;
-      let streamedAny = false;
+
+      let startRes;
+      try {
+        const r = await fetch("/api/live_job", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            url,
+            limit,
+            force_refresh: !!opts.forceRefresh,
+            continue_from_cache: !!opts.continueFromCache,
+            hide_pure_emotion: hidePe,
+          }),
+        });
+        startRes = await r.json();
+        if (!r.ok) throw new Error(startRes.detail || "实时拉取失败");
+      } catch (e) {
+        if (btn) { btn.disabled = false; btn.textContent = "实时透视"; }
+        if (err && !customInput) {
+          err.textContent = e.message || "实时拉取失败，请核对链接或关键词";
+          err.style.display = "block";
+        } else {
+          showToast(e.message || "实时透视启动失败");
+        }
+        return;
+      }
+
+      if (mySeq !== activePollSeq) return;
+      if (btn) { btn.disabled = false; btn.textContent = "实时透视"; }
+      setPopoverOpen(false);
+      resetTopicViewState();
+
+      // 1) 直接命中社区持久化缓存：0 费用毫秒级秒开！
+      if (startRes.status === "cached" && startRes.snapshot) {
+        currentDomain = startRes.domain;
+        renderAnalyzePayload(startRes.snapshot, "", "", {
+          title: startRes.title,
+          label_source: startRes.label_source,
+          question_url: startRes.question_url || "",
+        });
+        await refreshMetaList();
+        updateTopicTrigger();
+        syncUrlState();
+        showToast(`命中社区共享缓存 · ${startRes.count} 条秒开（0 费用）`);
+        return;
+      }
+
+      // 2) 异步后台全量分页 + 并行透视（短轮询进度，彻底免疫 60 秒网关超时）
+      const jobId = startRes.job_id;
       const banner = document.getElementById("streamBanner");
       const sText = document.getElementById("streamText");
       const sPct = document.getElementById("streamPct");
       const sFill = document.getElementById("streamBarFill");
+      banner.classList.add("show");
+      sText.textContent = startRes.message || "正在连接知乎开放平台分页拉取回答…";
+      sPct.textContent = "5%";
+      sFill.style.width = "5%";
+      document.getElementById("topicDot").classList.remove("domain");
+      document.getElementById("topicTriggerLabel").textContent = startRes.title || url;
+      document.getElementById("topicTriggerCount").textContent = "拉取中…";
 
-      es.onmessage = async (msg) => {
-        let ev;
-        try { ev = JSON.parse(msg.data); } catch (_) { return; }
-        if (ev.event === "status") {
-          if (btn) btn.textContent = "拉取中…";
-          return;
-        }
-        if (ev.event === "fetched") {
-          setPopoverOpen(false);
-          currentDomain = ev.domain;
-          selectedDynamicTags = [];
-          selectedCondTags = [];
-          condNavOpen = false;
-          focusedRole = "";
-          spectrumMode = "all";
-          railMode = "auto";
-          poolFilter = "all";
-          campFilter = "";
-          showAllAspects = false;
-          visibleCount = 6;
-          document.getElementById("personaInput").value = "";
-          document.getElementById("queryInput").value = "";
-          document.getElementById("askInput").value = "";
-          document.getElementById("askAnswer").style.display = "none";
-          syncPoolFilterUI();
-          document.getElementById("topicDot").classList.remove("domain");
-          document.getElementById("topicTriggerLabel").textContent = ev.title || ev.domain;
-          document.getElementById("topicTriggerCount").textContent = `0 / ${ev.total} 条`;
-          banner.classList.add("show");
-          sText.textContent = ev.message || `已拉取 ${ev.total} 条回答，正在流式透视…`;
-          sPct.textContent = "8%";
-          sFill.style.width = "8%";
-          return;
-        }
-        if (ev.event === "progress") {
-          streamedAny = true;
-          currentDomain = ev.domain;
-          document.getElementById("topicTriggerCount").textContent = `${ev.done} / ${ev.total} 条`;
-          sText.textContent = `流式渐进透视中：已整理 ${ev.done} / ${ev.total} 条真实回答，光谱与证据卡实时更新…`;
-          sPct.textContent = `${ev.pct}%`;
-          sFill.style.width = `${Math.max(8, ev.pct)}%`;
-          renderAnalyzePayload(ev.snapshot, "", "", {
-            title: ev.title,
-            label_source: ev.label_source,
-            question_url: ev.question_url || "",
-          });
-          return;
-        }
-        if (ev.event === "done") {
-          closeActiveLiveStream();
-          if (btn) { btn.disabled = false; btn.textContent = "实时透视"; }
-          try {
-            const metaRes = await fetch("/api/meta");
-            const meta = await metaRes.json();
-            domainsMeta = meta.domains || [];
-            totalSamplesMeta = meta.total_samples || 0;
-          } catch (_) {}
-          currentDomain = ev.domain;
-          updateTopicTrigger();
-          renderTopicPopover();
-          syncUrlState();
-          showToast(`已流式透视 ${ev.count} 条回答 · ${ev.title}`);
-          return;
-        }
-        if (ev.event === "error") {
-          closeActiveLiveStream();
-          if (btn) { btn.disabled = false; btn.textContent = "实时透视"; }
-          if (!streamedAny) {
-            err.textContent = ev.detail || "实时拉取失败，请核对链接或关键词";
-            err.style.display = "block";
-          } else {
-            showToast(ev.detail || "流式透视中断");
-          }
-        }
-      };
+      let lastDone = -1;
+      const pollOnce = async () => {
+        if (mySeq !== activePollSeq) return;
+        try {
+          const pr = await fetch(`/api/live_job/${encodeURIComponent(jobId)}?last_done=${lastDone}&hide_pure_emotion=${hidePe}`);
+          const job = await pr.json();
+          if (mySeq !== activePollSeq) return;
 
-      es.onerror = () => {
-        if (activeLiveStream === es) {
-          closeActiveLiveStream();
-          if (btn) { btn.disabled = false; btn.textContent = "实时透视"; }
-          if (!streamedAny && err) {
-            err.textContent = "实时透视连接中断，请检查网络或重试";
-            err.style.display = "block";
+          if (job.status === "error" || job.status === "not_found") {
+            closeActiveLiveStream();
+            showToast(job.error || job.message || "透视任务失败");
+            return;
           }
+
+          if (job.domain) currentDomain = job.domain;
+          if (job.title) document.getElementById("topicTriggerLabel").textContent = job.title;
+          if (job.total > 0) {
+            document.getElementById("topicTriggerCount").textContent = `${job.done} / ${job.total} 条`;
+          }
+          const pct = Math.max(6, Number(job.pct || 0));
+          sText.textContent = job.message || `实时透视中：${job.done} / ${job.total} 条…`;
+          sPct.textContent = `${pct}%`;
+          sFill.style.width = `${pct}%`;
+
+          if (job.snapshot) {
+            lastDone = Number(job.done || 0);
+            renderAnalyzePayload(job.snapshot, "", "", {
+              title: job.title,
+              label_source: job.label_source,
+              question_url: job.question_url || "",
+            });
+          }
+
+          if (job.status === "done") {
+            closeActiveLiveStream();
+            await refreshMetaList();
+            updateTopicTrigger();
+            syncUrlState();
+            showToast(job.message || `透视完成，共 ${job.done} 条`);
+            return;
+          }
+        } catch (_) {
+          // 瞬时网络波动不中断，继续下一次轮询
         }
+        activePollTimer = setTimeout(pollOnce, 1200);
       };
+      activePollTimer = setTimeout(pollOnce, 700);
+    }
+
+    function renderLiveActionBar(liveMeta) {
+      const bar = document.getElementById("liveActionBar");
+      if (!bar) return;
+      if (!liveMeta) {
+        bar.classList.remove("show");
+        bar.innerHTML = "";
+        return;
+      }
+      const parts = [];
+      if (liveMeta.from_cache) {
+        parts.push(`<span style="color:var(--emerald);font-weight:600;">⚡ 社区共享缓存 · ${esc(liveMeta.time_ago || "近期")} · 0费用秒开</span>`);
+      }
+      if (liveMeta.qid && !liveMeta.is_complete && liveMeta.next_offset > 0) {
+        const hint = liveMeta.total_hint > 0 ? `（全题约 ${liveMeta.total_hint} 条）` : "";
+        parts.push(`<button type="button" class="live-action-btn" id="btnDigMore">继续深挖全量 +150 条${hint}</button>`);
+      } else if (liveMeta.qid && liveMeta.is_complete) {
+        parts.push(`<span style="color:var(--muted);">已覆盖该问题全部可拉取回答</span>`);
+      }
+      if (liveMeta.question_url || liveMeta.title) {
+        parts.push(`<button type="button" class="live-action-btn ghost" id="btnRefreshLive">🔄 刷新最新</button>`);
+      }
+      const rel = liveMeta.related_questions || [];
+      if (!liveMeta.qid && rel.length) {
+        parts.push(`<span style="color:var(--muted);margin-left:4px;">下钻单题全量：</span>`);
+        rel.slice(0, 2).forEach((rq, idx) => {
+          const shortT = rq.title.length > 20 ? rq.title.slice(0, 20) + "…" : rq.title;
+          parts.push(`<button type="button" class="live-action-btn" data-drill-url="${esc(rq.url)}" id="btnDrill_${idx}">透视全量：${esc(shortT)} →</button>`);
+        });
+      }
+      if (!parts.length) {
+        bar.classList.remove("show");
+        bar.innerHTML = "";
+        return;
+      }
+      bar.innerHTML = parts.join("");
+      bar.classList.add("show");
+
+      const digBtn = document.getElementById("btnDigMore");
+      if (digBtn) {
+        digBtn.addEventListener("click", () => {
+          submitLiveUrl(liveMeta.question_url || liveMeta.qid, { limit: 150, continueFromCache: true });
+        });
+      }
+      const refBtn = document.getElementById("btnRefreshLive");
+      if (refBtn) {
+        refBtn.addEventListener("click", () => {
+          submitLiveUrl(liveMeta.question_url || liveMeta.title, { limit: liveMeta.qid ? 100 : 30, forceRefresh: true });
+        });
+      }
+      bar.querySelectorAll("[data-drill-url]").forEach(b => {
+        b.addEventListener("click", () => {
+          const u = b.getAttribute("data-drill-url");
+          if (u) submitLiveUrl(u, { limit: 100 });
+        });
+      });
     }
 
     function updateTopicTrigger() {
       const dm = domainsMeta.find(d => d.name === currentDomain);
+      const sm = sharedTopicsMeta.find(s => s.domain === currentDomain);
       const isAll = currentDomain === "全部";
-      const isSingle = dm ? dm.is_single : false;
+      const isSingle = dm ? dm.is_single : Boolean(sm);
       const dot = document.getElementById("topicDot");
       dot.classList.toggle("domain", !isSingle);
-      document.getElementById("topicTriggerLabel").textContent = isAll ? "全库多领域总览" : (isSingle && dm.question_title ? dm.question_title : currentDomain);
-      document.getElementById("topicTriggerCount").textContent = `${isAll ? totalSamplesMeta : (dm ? dm.count : 0)} 条`;
+      const title = isAll
+        ? "全库多领域总览"
+        : (sm ? sm.title : (isSingle && dm && dm.question_title ? dm.question_title : currentDomain));
+      const cnt = isAll ? totalSamplesMeta : (sm ? sm.count : (dm ? dm.count : 0));
+      document.getElementById("topicTriggerLabel").textContent = title;
+      document.getElementById("topicTriggerCount").textContent = `${cnt} 条`;
+      renderSharedQuickStrip();
     }
 
     function onSelectTopic(val) {
@@ -3155,9 +3439,14 @@
       }
 
       domainsMeta = meta.domains || [];
+      sharedTopicsMeta = meta.shared_topics || [];
       totalSamplesMeta = meta.total_samples || 0;
       const urlTopic = curUrl.searchParams.get("topic");
-      const valid = urlTopic && (urlTopic === "全部" || domainsMeta.some(d => d.name === urlTopic));
+      const valid = urlTopic && (
+        urlTopic === "全部"
+        || domainsMeta.some(d => d.name === urlTopic)
+        || sharedTopicsMeta.some(s => s.domain === urlTopic)
+      );
       currentDomain = valid ? urlTopic : (domainsMeta.length ? domainsMeta[0].name : "全部");
       updateTopicTrigger();
       renderTopicPopover();
@@ -3215,21 +3504,24 @@
 
       // 问题标题与原问题链接
       const dm = domainsMeta.find(d => d.name === currentDomain);
-      const isSingle = liveOverride ? true : (dm ? dm.is_single : false);
-      const lblSrc = (liveOverride && liveOverride.label_source) || (dm && dm.label_source) || "Teacher 大模型标注";
+      const sm = sharedTopicsMeta.find(s => s.domain === currentDomain);
+      const lm = data.live_meta || null;
+      const isSingle = liveOverride ? true : (dm ? dm.is_single : Boolean(sm || lm));
+      const lblSrc = (liveOverride && liveOverride.label_source) || (sm && sm.label_source) || (dm && dm.label_source) || "Teacher 大模型标注";
       document.getElementById("labelSourcePill").textContent = lblSrc;
       const heroTitle = (liveOverride && liveOverride.title)
         ? liveOverride.title
-        : ((isSingle && dm && dm.question_title)
+        : ((lm && lm.title) || (sm && sm.title) || ((isSingle && dm && dm.question_title)
           ? dm.question_title
-          : (currentDomain === "全部" ? "知乎多领域全库观点全景透视" : `${currentDomain} · 知乎多元观点全景透视`));
+          : (currentDomain === "全部" ? "知乎多领域全库观点全景透视" : `${currentDomain} · 知乎多元观点全景透视`)));
       document.getElementById("heroBadge").textContent = liveOverride
-        ? "实时流式透视"
-        : (isSingle ? "单问题全量透视" : (currentDomain === "全部" ? "全库总览" : `领域全景 · ${currentDomain}`));
+        ? "实时全量透视"
+        : (lm && lm.from_cache ? "社区共享透视" : (isSingle ? "单问题全量透视" : (currentDomain === "全部" ? "全库总览" : `领域全景 · ${currentDomain}`)));
       document.getElementById("heroTitle").textContent = heroTitle;
+      renderLiveActionBar(lm);
 
       const srcLink = document.getElementById("heroSourceLink");
-      const firstUrl = (liveOverride && liveOverride.question_url) || (data.items && data.items[0] && data.items[0].url) || "";
+      const firstUrl = (liveOverride && liveOverride.question_url) || (lm && lm.question_url) || (data.items && data.items[0] && data.items[0].url) || "";
       const qMatch = firstUrl.match(/https:\/\/www\.zhihu\.com\/question\/\d+/);
       if (isSingle && qMatch) {
         srcLink.href = qMatch[0];

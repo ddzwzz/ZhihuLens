@@ -175,6 +175,54 @@ class LiveUrlRequest(BaseModel):
     limit: int = 35
 
 
+class LiveJobRequest(BaseModel):
+    url: str
+    limit: int = 100
+    force_refresh: bool = False
+    continue_from_cache: bool = False
+    hide_pure_emotion: bool = True
+
+
+@app.get("/api/shared_topics")
+def api_shared_topics(limit: int = Query(default=30, ge=1, le=60)):
+    return {
+        "items": engine.list_shared_topics(limit=limit),
+        "backend": engine.cache_store.backend_name(),
+    }
+
+
+@app.post("/api/live_job")
+def api_start_live_job(req: LiveJobRequest, request: Request):
+    try:
+        return engine.start_live_job(
+            url_or_query=req.url,
+            limit=req.limit,
+            force_refresh=req.force_refresh,
+            continue_from_cache=req.continue_from_cache,
+            hide_pure_emotion=req.hide_pure_emotion,
+            session_id=request.cookies.get(SID_COOKIE, ""),
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=str(e))
+
+
+@app.get("/api/live_job/{job_id}")
+def api_get_live_job(
+    job_id: str,
+    request: Request,
+    last_done: int = Query(default=-1),
+    hide_pure_emotion: bool = Query(default=True),
+):
+    return engine.get_live_job_status(
+        job_id=job_id,
+        last_done=last_done,
+        session_id=request.cookies.get(SID_COOKIE, ""),
+        hide_pure_emotion=hide_pure_emotion,
+    )
+
+
 @app.get("/api/stream_live_url")
 def api_stream_live_url(
     request: Request,

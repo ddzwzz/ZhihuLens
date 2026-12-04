@@ -11,6 +11,7 @@ import os
 import re
 import secrets
 import subprocess
+import threading
 import time
 import urllib.parse
 import urllib.request
@@ -18,6 +19,8 @@ from collections import Counter, OrderedDict, defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
+
+import cache_store
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 DATA_PATH = ROOT_DIR / "data" / "merged_annotated.jsonl"
@@ -27,25 +30,75 @@ DEFAULT_ZHIHU_CLI = os.environ.get(
 )
 
 _CACHE: dict[str, Any] = {"mtime": 0.0, "rows": []}
-# 运行时动态抓题轻量内存 LRU（上限 20 条，零磁盘增长，实时透视后直接并入视图）
-_MAX_LIVE_TOPICS = 20
+# 运行时动态抓题轻量内存 LRU（上限 40 条，配合 CloudBase PostgreSQL / 本地 JSON 持久化）
+_MAX_LIVE_TOPICS = 40
+_LIVE_LOCK = threading.RLock()
 _LIVE_TOPICS: OrderedDict[str, list[dict]] = OrderedDict()
 _LIVE_STANCE_SPECS: dict[str, dict[str, Any]] = {}
 _LIVE_LABEL_SOURCES: dict[str, str] = {}
+_LIVE_META: dict[str, dict[str, Any]] = {}
+# 后台异步全量透视任务池（免疫 CloudBase 60 秒网关超时）
+_LIVE_JOBS: dict[str, dict[str, Any]] = {}
+_ACTIVE_JOB_BY_KEY: dict[str, str] = {}
 # 知乎 OAuth 服务端会话存储（Token 严格留在服务端，浏览器只持随机会话 Cookie）
 _OAUTH_SESSIONS: dict[str, dict[str, Any]] = {}
 _OAUTH_STATES: dict[str, float] = {}
 
 
-def _store_live_topic(domain_name: str, rows: list[dict], spec: dict[str, Any], label_source: str) -> None:
-    _LIVE_TOPICS[domain_name] = rows
-    _LIVE_TOPICS.move_to_end(domain_name)
-    _LIVE_STANCE_SPECS[domain_name] = spec
-    _LIVE_LABEL_SOURCES[domain_name] = label_source
-    while len(_LIVE_TOPICS) > _MAX_LIVE_TOPICS:
-        old_key, _ = _LIVE_TOPICS.popitem(last=False)
-        _LIVE_STANCE_SPECS.pop(old_key, None)
-        _LIVE_LABEL_SOURCES.pop(old_key, None)
+def _store_live_topic(
+    domain_name: str,
+    rows: list[dict],
+    spec: dict[str, Any],
+    label_source: str,
+    meta: dict[str, Any] | None = None,
+) -> None:
+    with _LIVE_LOCK:
+        _LIVE_TOPICS[domain_name] = rows
+        _LIVE_TOPICS.move_to_end(domain_name)
+        _LIVE_STANCE_SPECS[domain_name] = spec
+        _LIVE_LABEL_SOURCES[domain_name] = label_source
+        if meta is not None:
+            _LIVE_META[domain_name] = {**_LIVE_META.get(domain_name, {}), **meta}
+        while len(_LIVE_TOPICS) > _MAX_LIVE_TOPICS:
+            old_key, _ = _LIVE_TOPICS.popitem(last=False)
+            _LIVE_STANCE_SPECS.pop(old_key, None)
+            _LIVE_LABEL_SOURCES.pop(old_key, None)
+            _LIVE_META.pop(old_key, None)
+
+
+def _hydrate_from_cached_record(rec: dict, bump_view: bool = False) -> str | None:
+    if not rec or not rec.get("rows") or not rec.get("domain"):
+        return None
+    dom = rec["domain"]
+    spec = rec.get("stance_spec") or _infer_live_stance_spec(rec.get("title") or dom)
+    meta = {
+        "cache_key": rec.get("cache_key", ""),
+        "qid": rec.get("qid", ""),
+        "question_url": rec.get("question_url", ""),
+        "title": rec.get("title", ""),
+        "is_complete": bool(rec.get("is_complete", True)),
+        "next_offset": int(rec.get("next_offset") or 0),
+        "total_hint": int(rec.get("total_hint") or 0),
+        "view_count": int(rec.get("view_count") or 1),
+        "updated_at": rec.get("updated_at", ""),
+        "time_ago": rec.get("time_ago", "近期"),
+        "from_cache": True,
+    }
+    _store_live_topic(dom, rec["rows"], spec, rec.get("label_source") or "社区共享缓存", meta=meta)
+    if bump_view and rec.get("cache_key"):
+        cache_store.increment_view_async(rec["cache_key"])
+    return dom
+
+
+def _ensure_domain_loaded(domain: str) -> None:
+    if not domain or not domain.startswith("实时透视·"):
+        return
+    with _LIVE_LOCK:
+        if domain in _LIVE_TOPICS:
+            return
+    rec = cache_store.get_by_domain(domain)
+    if rec:
+        _hydrate_from_cached_record(rec, bump_view=True)
 
 
 def load_dataset() -> list[dict]:
@@ -62,9 +115,10 @@ def load_dataset() -> list[dict]:
             _CACHE["mtime"] = mtime
             _CACHE["rows"] = rows
         base = _CACHE["rows"]
-    if not _LIVE_TOPICS:
-        return base
-    live_rows = [r for grp in _LIVE_TOPICS.values() for r in grp]
+    with _LIVE_LOCK:
+        if not _LIVE_TOPICS:
+            return base
+        live_rows = [r for grp in _LIVE_TOPICS.values() for r in grp]
     return live_rows + base
 
 
@@ -548,8 +602,10 @@ DEFAULT_STANCE_SPEC: dict[str, Any] = {
 
 
 def get_stance_spec(domain: str) -> dict[str, Any]:
-    if domain in _LIVE_STANCE_SPECS:
-        return _LIVE_STANCE_SPECS[domain]
+    _ensure_domain_loaded(domain)
+    with _LIVE_LOCK:
+        if domain in _LIVE_STANCE_SPECS:
+            return _LIVE_STANCE_SPECS[domain]
     return TOPIC_STANCE_SPECS.get(domain, DEFAULT_STANCE_SPEC)
 
 
@@ -620,13 +676,17 @@ def get_meta() -> dict:
         reverse=True,
     )
 
+    shared_topics = cache_store.list_summaries(limit=30, min_items=5)
+
     return {
         "total_samples": len(rows),
         "domains": domains_list,
+        "shared_topics": shared_topics,
         "engines": {
             "zhihu_live_api": bool(os.environ.get("ZHIHU_ACCESS_SECRET")),
             "llm_endpoint": os.environ.get("LLM_MODEL", "结构化极速引擎"),
             "llm_configured": bool(os.environ.get("LLM_API_KEY")),
+            "cache_backend": cache_store.backend_name(),
         },
     }
 
@@ -643,6 +703,7 @@ def analyze_data(
     only_comment_signal: bool = False,
     session_id: str = "",
 ) -> dict:
+    _ensure_domain_loaded(domain)
     all_rows = load_dataset()
     # 1) 全集范围（用于对比手动硬筛选掉的条数）
     base_scope = filter_rows(all_rows, domain=domain, query=query, persona=persona)
@@ -1187,11 +1248,15 @@ def analyze_data(
         "comment_pulse": f"评论区互证：{good_cnt} 条获同经历印证，{warn_cnt} 条有质疑或补充提示",
     }
 
+    with _LIVE_LOCK:
+        live_meta = dict(_LIVE_META.get(domain, {})) if domain in _LIVE_META else None
+
     return {
         "total_in_scope": len(base_scope),
         "total_stats": len(stats_rows),
         "total_matched": len(reading_rows),
         "stance_spec": stance_spec,
+        "live_meta": live_meta,
         "pure_emotion_stats": pure_emotion_stats,
         "noise_stats": {
             "filtered_total": len(filtered_out),
@@ -1248,6 +1313,7 @@ def ask_persona_query(
     max_emotion: int = 5,
     hide_pure_emotion: bool = True,
 ) -> dict:
+    _ensure_domain_loaded(domain)
     rows = load_dataset()
     kw_str = persona_keywords.strip() or " ".join(extract_keywords_from_question(question))
 
@@ -1731,6 +1797,7 @@ def match_conditions(
             clean_tags.append(s)
     clean_tags = clean_tags[:5]
 
+    _ensure_domain_loaded(domain)
     rows = load_dataset()
     scoped = filter_rows(rows, domain=domain)
     spec = get_stance_spec(domain)
@@ -1852,11 +1919,12 @@ def _clean_zhihu_text(text: str) -> str:
     return s
 
 
-def _fetch_question_answers_official(question_url: str, limit: int = 35) -> list[dict]:
+def _fetch_question_answers_page(question_url: str, offset: int = 0, limit: int = 50) -> tuple[list[dict], dict]:
     secret = os.environ.get("ZHIHU_ACCESS_SECRET", "").strip()
-    limit = min(max(limit, 5), 50)
+    limit = min(max(int(limit), 5), 50)
+    offset = max(0, int(offset))
     if secret:
-        params = urllib.parse.urlencode({"QuestionUrl": question_url, "Offset": 0, "Limit": limit})
+        params = urllib.parse.urlencode({"QuestionUrl": question_url, "Offset": offset, "Limit": limit})
         api_url = f"https://developer.zhihu.com/api/v1/content/question_answers?{params}"
         req = urllib.request.Request(
             api_url,
@@ -1871,11 +1939,17 @@ def _fetch_question_answers_official(question_url: str, limit: int = 35) -> list
             payload = json.loads(resp.read().decode("utf-8"))
         if payload.get("Code") != 0:
             raise RuntimeError(f"知乎开放平台接口报错：{payload.get('Message') or payload.get('Code')}")
-        return (payload.get("Data") or {}).get("Items") or []
+        data = payload.get("Data") or {}
+        return data.get("Items") or [], data.get("Paging") or {}
 
     cli = Path(DEFAULT_ZHIHU_CLI)
     if cli.exists():
-        cmd = [str(cli), "question", "answers", "--question-url", question_url, "--offset", "0", "--limit", str(limit)]
+        cmd = [
+            str(cli), "question", "answers",
+            "--question-url", question_url,
+            "--offset", str(offset),
+            "--limit", str(limit),
+        ]
         proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", timeout=30, check=False)
         raw_out = (proc.stdout or proc.stderr or "").strip()
         try:
@@ -1887,9 +1961,81 @@ def _fetch_question_answers_official(question_url: str, limit: int = 35) -> list
             if "not found" in msg.lower() or "invalid" in msg.lower():
                 raise RuntimeError("未找到该知乎问题或链接无效，请核对知乎问题 URL（例如 https://www.zhihu.com/question/397751632）。")
             raise RuntimeError(f"知乎开放平台返回错误：{msg}")
-        return (payload.get("Data") or {}).get("Items") or []
+        data = payload.get("Data") or {}
+        return data.get("Items") or [], data.get("Paging") or {}
 
     raise ValueError("服务端未配置 ZHIHU_ACCESS_SECRET，且本机未找到 zhihu-cli，无法实时拉取知乎问题。")
+
+
+def _fetch_question_answers_paginated(
+    question_url: str,
+    start_offset: int = 0,
+    target_count: int = 100,
+    max_pages: int = 12,
+) -> dict[str, Any]:
+    """按官方 Paging.IsEnd + Paging.NextOffset 协议持续翻页，拉取单题大样本/全量回答。"""
+    target_count = min(max(int(target_count), 10), 500)
+    offset = max(0, int(start_offset))
+    collected: list[dict] = []
+    seen_tokens: set[str] = set()
+    is_end = False
+    next_offset = offset
+    total_hint = 0
+    pages_fetched = 0
+
+    for _ in range(max_pages):
+        remain = target_count - len(collected)
+        if remain <= 0:
+            break
+        page_limit = min(50, max(20, remain))
+        try:
+            items, paging = _fetch_question_answers_page(question_url, offset=offset, limit=page_limit)
+        except Exception:
+            if collected:
+                # 已经拉到前几页数据时，遇到限流或偶发超时优雅保留已拉取结果
+                break
+            raise
+        pages_fetched += 1
+        if isinstance(paging.get("Totals"), (int, float)) and paging.get("Totals", 0) > 0:
+            total_hint = int(paging["Totals"])
+        for it in items:
+            tok = str(it.get("ContentToken") or "").strip()
+            if tok and tok not in seen_tokens:
+                seen_tokens.add(tok)
+                collected.append(it)
+        if bool(paging.get("IsEnd")):
+            is_end = True
+            next_offset = 0
+            break
+        raw_next = paging.get("NextOffset")
+        if raw_next is None:
+            is_end = True
+            next_offset = 0
+            break
+        try:
+            next_off_int = int(raw_next)
+        except Exception:
+            is_end = True
+            next_offset = 0
+            break
+        if next_off_int <= offset:
+            is_end = True
+            next_offset = 0
+            break
+        offset = next_off_int
+        next_offset = next_off_int
+
+    return {
+        "items": collected[:target_count],
+        "is_end": is_end,
+        "next_offset": 0 if is_end else next_offset,
+        "total_hint": total_hint,
+        "pages_fetched": pages_fetched,
+    }
+
+
+def _fetch_question_answers_official(question_url: str, limit: int = 35) -> list[dict]:
+    return _fetch_question_answers_paginated(question_url, start_offset=0, target_count=limit)["items"]
 
 
 def _fetch_zhihu_search_official(query: str, count: int = 10) -> list[dict]:
@@ -2321,43 +2467,82 @@ def _llm_tag_live_answer(raw: dict, target_title: str, llm_base: str, llm_key: s
         return None
 
 
-def _fetch_live_raw_records(url_or_query: str, limit: int = 35) -> dict:
-    """通用抓取层：自动识别知乎问题链接 / ID 或任意自然语言关键词搜索，返回标准化原始记录列表。"""
+def _extract_related_questions(s_items: list[dict]) -> list[dict]:
+    seen_qids: set[str] = set()
+    out: list[dict] = []
+    for it in s_items:
+        u = str(it.get("Url") or "")
+        m = re.search(r"zhihu\.com/question/(\d+)", u)
+        if not m:
+            continue
+        qid = m.group(1)
+        if qid in seen_qids:
+            continue
+        seen_qids.add(qid)
+        title = re.sub(r"\s*[-–—]\s*知乎\s*$", "", _clean_zhihu_text(it.get("Title") or "")).strip()
+        out.append({
+            "qid": qid,
+            "title": title or f"知乎问题 #{qid}",
+            "url": f"https://www.zhihu.com/question/{qid}",
+        })
+        if len(out) >= 3:
+            break
+    return out
+
+
+def _fetch_live_raw_records(
+    url_or_query: str,
+    limit: int = 100,
+    start_offset: int = 0,
+    known_title: str = "",
+) -> dict:
+    """通用抓取层：支持知乎问题 URL/ID 分页拉全量，或自然语言关键词检索并提取关联问题。"""
     raw_in = (url_or_query or "").strip()
     if len(raw_in) < 2:
         raise ValueError("请输入知乎问题链接（如 https://www.zhihu.com/question/397751632）或任意搜索关键词。")
 
-    m = re.search(r"zhihu\.com/question/(\d+)", raw_in)
-    qid = m.group(1) if m else (raw_in if re.fullmatch(r"\d{6,15}", raw_in) else "")
-
+    cache_key, qid = cache_store.normalize_cache_key(raw_in)
     raw_records: list[dict] = []
     search_enriched_cnt = 0
     q_url = ""
+    is_end = True
+    next_offset = 0
+    total_hint = 0
+    related_questions: list[dict] = []
 
     if qid:
         q_url = f"https://www.zhihu.com/question/{qid}"
-        qa_items = _fetch_question_answers_official(q_url, limit=min(max(limit, 10), 45))
-        if not qa_items:
+        pag = _fetch_question_answers_paginated(
+            q_url,
+            start_offset=start_offset,
+            target_count=min(max(int(limit), 10), 500),
+        )
+        qa_items = pag["items"]
+        is_end = bool(pag["is_end"])
+        next_offset = int(pag["next_offset"] or 0)
+        total_hint = int(pag["total_hint"] or 0)
+        if not qa_items and start_offset == 0:
             raise RuntimeError("未从知乎接口获取到该问题下的有效回答摘要，请确认问题链接是否正确。")
 
         search_enriched: dict[str, dict] = {}
-        inferred_title = ""
-        first_snip = _clean_zhihu_text(qa_items[0].get("Summary") or "")[:24]
-        for q_try in [qid, first_snip]:
-            if not q_try:
-                continue
-            s_items = _fetch_zhihu_search_official(q_try, count=10)
-            for it in s_items:
-                u = str(it.get("Url") or "")
-                t = _clean_zhihu_text(it.get("Title") or "")
-                cid = str(it.get("ContentID") or "")
-                if f"/question/{qid}" in u or cid in {str(x.get("ContentToken") or "") for x in qa_items}:
-                    if t and not inferred_title:
-                        inferred_title = t
-                    if cid:
-                        search_enriched[cid] = it
-            if inferred_title:
-                break
+        inferred_title = known_title or ""
+        if start_offset == 0 and qa_items:
+            first_snip = _clean_zhihu_text(qa_items[0].get("Summary") or "")[:24]
+            for q_try in [qid, first_snip]:
+                if not q_try:
+                    continue
+                s_items = _fetch_zhihu_search_official(q_try, count=10)
+                for it in s_items:
+                    u = str(it.get("Url") or "")
+                    t = _clean_zhihu_text(it.get("Title") or "")
+                    cid = str(it.get("ContentID") or "")
+                    if f"/question/{qid}" in u or cid in {str(x.get("ContentToken") or "") for x in qa_items}:
+                        if t and not inferred_title:
+                            inferred_title = t
+                        if cid:
+                            search_enriched[cid] = it
+                if inferred_title:
+                    break
         search_enriched_cnt = len(search_enriched)
         clean_title = re.sub(r"\s*[-–—]\s*知乎\s*$", "", inferred_title).strip() if inferred_title else f"知乎问题 #{qid}"
         short_dom_title = clean_title[:12] + ("…" if len(clean_title) > 12 else "")
@@ -2401,9 +2586,10 @@ def _fetch_live_raw_records(url_or_query: str, limit: int = 35) -> dict:
         clean_title = raw_in
         short_dom_title = clean_title[:12] + ("…" if len(clean_title) > 12 else "")
         domain_name = f"实时透视·{short_dom_title}"
-        s_items = _fetch_zhihu_search_official(clean_title, count=min(max(limit, 10), 20))
+        s_items = _fetch_zhihu_search_official(clean_title, count=10)
         if not s_items:
             raise RuntimeError(f"未搜索到与「{clean_title}」相关的知乎回答，请尝试换一组关键词。")
+        related_questions = _extract_related_questions(s_items)
         seen_cids: set[str] = set()
         for idx, it in enumerate(s_items):
             cid = str(it.get("ContentID") or f"s{idx}").strip()
@@ -2438,10 +2624,10 @@ def _fetch_live_raw_records(url_or_query: str, limit: int = 35) -> dict:
             })
         search_enriched_cnt = len(raw_records)
 
-    if not raw_records:
+    if not raw_records and start_offset == 0:
         raise RuntimeError("拉取到的回答内容均为空，暂时无法透视该主题。")
 
-    # 优先把含评论/高赞/较长的高信息回答排前面，让流式首屏前 5 条质量拉满
+    # 优先把含评论/高赞/较长的高信息回答排前面，让首屏前 5 条质量拉满
     raw_records.sort(
         key=lambda r: (
             1 if r.get("top_comments") else 0,
@@ -2451,12 +2637,17 @@ def _fetch_live_raw_records(url_or_query: str, limit: int = 35) -> dict:
         reverse=True,
     )
     return {
+        "cache_key": cache_key,
         "domain_name": domain_name,
         "qid": qid,
         "q_url": q_url,
         "clean_title": clean_title,
         "raw_records": raw_records,
         "search_enriched_cnt": search_enriched_cnt,
+        "is_end": is_end,
+        "next_offset": next_offset,
+        "total_hint": total_hint,
+        "related_questions": related_questions,
     }
 
 
@@ -2466,7 +2657,7 @@ def _resolve_live_tagger(clean_title: str):
     llm_model = os.environ.get("LLM_MODEL", "").strip()
     use_llm = bool(llm_key and llm_base and llm_model)
     is_student = use_llm and any(k in llm_model.lower() for k in ("zhihulens", "v04", "v03", "lora"))
-    workers = 4 if is_student else (6 if use_llm else 1)
+    workers = 4 if is_student else (12 if use_llm else 1)
     if use_llm:
         lbl_source = f"实时小模型精标 ({llm_model})" if is_student else f"实时大模型精标 ({llm_model})"
     else:
@@ -2483,12 +2674,362 @@ def _resolve_live_tagger(clean_title: str):
     return use_llm, workers, lbl_source, tag_one
 
 
+def _compute_stance_pcts(rows: list[dict]) -> tuple[float, float, float]:
+    if not rows:
+        return 0.0, 0.0, 0.0
+    pro = con = mid = 0
+    for r in rows:
+        st = resolve_canonical_stance(r)
+        if st in ("明确支持/推荐", "有条件支持"):
+            pro += 1
+        elif st in ("明确反对/劝退", "有条件反对/慎选"):
+            con += 1
+        else:
+            mid += 1
+    tot = max(1, pro + con + mid)
+    pro_p = round(pro / tot * 100, 1)
+    con_p = round(con / tot * 100, 1)
+    mid_p = round(max(0.0, 100.0 - pro_p - con_p), 1)
+    return pro_p, mid_p, con_p
+
+
+def _persist_live_topic(
+    cache_key: str,
+    domain_name: str,
+    title: str,
+    qid: str,
+    q_url: str,
+    rows: list[dict],
+    spec: dict[str, Any],
+    lbl_source: str,
+    is_complete: bool,
+    next_offset: int,
+    total_hint: int,
+) -> bool:
+    pro_p, mid_p, con_p = _compute_stance_pcts(rows)
+    return cache_store.upsert_topic(
+        cache_key=cache_key,
+        domain_name=domain_name,
+        title=title,
+        qid=qid,
+        question_url=q_url,
+        rows=rows,
+        stance_spec=spec,
+        label_source=lbl_source,
+        is_complete=is_complete,
+        next_offset=next_offset,
+        total_hint=total_hint,
+        pro_pct=pro_p,
+        mid_pct=mid_p,
+        con_pct=con_p,
+    )
+
+
+def list_shared_topics(limit: int = 30) -> list[dict]:
+    return cache_store.list_summaries(limit=limit, min_items=5)
+
+
+def start_live_job(
+    url_or_query: str,
+    limit: int = 100,
+    force_refresh: bool = False,
+    continue_from_cache: bool = False,
+    hide_pure_emotion: bool = True,
+    session_id: str = "",
+) -> dict:
+    """
+    异步全量透视任务入口（免疫 CloudBase 60 秒网关超时 + 共享持久化缓存秒开）：
+    - 命中缓存且未要求强制刷新/续拉时，直接 0 成本秒返结果；
+    - 否则启动后台线程并发翻页+打标，前端通过 /api/live_job/<job_id> 短轮询渐进渲染。
+    """
+    raw_in = (url_or_query or "").strip()
+    if len(raw_in) < 2:
+        raise ValueError("请输入知乎问题链接（如 https://www.zhihu.com/question/397751632）或任意搜索关键词。")
+    limit = min(max(int(limit or 100), 10), 500)
+    cache_key, qid = cache_store.normalize_cache_key(raw_in)
+
+    # 1) 优先查持久化缓存（零 API 费、零知乎额度、毫秒级秒开）
+    cached_rec = cache_store.get_by_key(cache_key)
+    if cached_rec and cached_rec.get("rows") and not force_refresh and not continue_from_cache:
+        dom = _hydrate_from_cached_record(cached_rec, bump_view=True)
+        if dom:
+            snap = analyze_data(domain=dom, hide_pure_emotion=hide_pure_emotion, session_id=session_id)
+            return {
+                "status": "cached",
+                "cache_hit": True,
+                "cache_key": cache_key,
+                "domain": dom,
+                "title": cached_rec.get("title") or raw_in,
+                "qid": cached_rec.get("qid") or qid,
+                "question_url": cached_rec.get("question_url") or "",
+                "count": len(cached_rec["rows"]),
+                "is_complete": bool(cached_rec.get("is_complete", True)),
+                "next_offset": int(cached_rec.get("next_offset") or 0),
+                "total_hint": int(cached_rec.get("total_hint") or 0),
+                "label_source": cached_rec.get("label_source") or "社区共享缓存",
+                "time_ago": cached_rec.get("time_ago") or "近期",
+                "snapshot": snap,
+            }
+
+    # 2) 若同一 cache_key 已有运行中的任务，直接复用，防止并发重复扣费
+    now = time.time()
+    with _LIVE_LOCK:
+        # 清理超过 30 分钟的已完成旧任务
+        for jid in list(_LIVE_JOBS.keys()):
+            if now - _LIVE_JOBS[jid].get("updated_ts", now) > 1800 and _LIVE_JOBS[jid].get("status") in ("done", "error"):
+                _LIVE_JOBS.pop(jid, None)
+        existing_jid = _ACTIVE_JOB_BY_KEY.get(cache_key)
+        if existing_jid and existing_jid in _LIVE_JOBS and _LIVE_JOBS[existing_jid].get("status") in ("fetching", "tagging"):
+            j = _LIVE_JOBS[existing_jid]
+            return {
+                "status": j["status"],
+                "job_id": existing_jid,
+                "cache_hit": False,
+                "cache_key": cache_key,
+                "domain": j.get("domain", ""),
+                "title": j.get("title", raw_in),
+                "done": j.get("done", 0),
+                "total": j.get("total", 0),
+                "message": j.get("message", "任务正在进行中…"),
+            }
+
+        job_id = secrets.token_hex(8)
+        job: dict[str, Any] = {
+            "job_id": job_id,
+            "cache_key": cache_key,
+            "status": "fetching",
+            "message": "正在连接知乎开放平台分页拉取回答…",
+            "domain": (cached_rec or {}).get("domain", ""),
+            "title": (cached_rec or {}).get("title") or raw_in,
+            "qid": qid,
+            "question_url": f"https://www.zhihu.com/question/{qid}" if qid else "",
+            "done": len((cached_rec or {}).get("rows") or []) if continue_from_cache else 0,
+            "total": 0,
+            "pct": 0,
+            "is_complete": False,
+            "next_offset": int((cached_rec or {}).get("next_offset") or 0) if continue_from_cache else 0,
+            "total_hint": int((cached_rec or {}).get("total_hint") or 0) if continue_from_cache else 0,
+            "related_questions": [],
+            "label_source": "",
+            "error": "",
+            "created_ts": now,
+            "updated_ts": now,
+        }
+        _LIVE_JOBS[job_id] = job
+        _ACTIVE_JOB_BY_KEY[cache_key] = job_id
+
+    def _worker():
+        try:
+            existing_rows: list[dict] = []
+            start_offset = 0
+            known_title = ""
+            if continue_from_cache and cached_rec and cached_rec.get("rows"):
+                existing_rows = list(cached_rec["rows"])
+                start_offset = int(cached_rec.get("next_offset") or 0)
+                known_title = str(cached_rec.get("title") or "")
+                if cached_rec.get("is_complete") or start_offset <= 0:
+                    dom = _hydrate_from_cached_record(cached_rec, bump_view=False) or cached_rec["domain"]
+                    with _LIVE_LOCK:
+                        job.update({
+                            "status": "done",
+                            "domain": dom,
+                            "title": cached_rec.get("title") or raw_in,
+                            "done": len(existing_rows),
+                            "total": len(existing_rows),
+                            "pct": 100,
+                            "is_complete": True,
+                            "next_offset": 0,
+                            "message": f"该问题已拉取全部 {len(existing_rows)} 条有效回答",
+                            "updated_ts": time.time(),
+                        })
+                    return
+
+            fetched = _fetch_live_raw_records(
+                raw_in,
+                limit=limit,
+                start_offset=start_offset,
+                known_title=known_title,
+            )
+            domain_name = (cached_rec["domain"] if (continue_from_cache and cached_rec and cached_rec.get("domain")) else fetched["domain_name"])
+            clean_title = fetched["clean_title"]
+            # 确保增量记录的 domain 字段与已有缓存完全一致
+            for rec in fetched["raw_records"]:
+                rec["domain"] = domain_name
+            seen_ids = {r["raw"]["sample_id"] for r in existing_rows}
+            new_raws = [rec for rec in fetched["raw_records"] if rec["sample_id"] not in seen_ids]
+
+            spec = (cached_rec.get("stance_spec") if (continue_from_cache and cached_rec) else None) or _infer_live_stance_spec(clean_title)
+            use_llm, workers, lbl_source, tag_one = _resolve_live_tagger(clean_title)
+            total_target = len(existing_rows) + len(new_raws)
+
+            with _LIVE_LOCK:
+                job.update({
+                    "status": "tagging",
+                    "domain": domain_name,
+                    "title": clean_title,
+                    "qid": fetched["qid"],
+                    "question_url": fetched["q_url"],
+                    "done": len(existing_rows),
+                    "total": total_target,
+                    "pct": round(len(existing_rows) / max(1, total_target) * 100),
+                    "is_complete": fetched["is_end"],
+                    "next_offset": fetched["next_offset"],
+                    "total_hint": fetched["total_hint"] or job.get("total_hint", 0),
+                    "related_questions": fetched["related_questions"],
+                    "label_source": lbl_source,
+                    "message": f"已获取 {total_target} 条真实回答（本次新增 {len(new_raws)} 条），正在并行结构化透视…",
+                    "updated_ts": time.time(),
+                })
+
+            tagged_rows = list(existing_rows)
+            meta_base = {
+                "cache_key": cache_key,
+                "qid": fetched["qid"],
+                "question_url": fetched["q_url"],
+                "title": clean_title,
+                "is_complete": fetched["is_end"],
+                "next_offset": fetched["next_offset"],
+                "total_hint": fetched["total_hint"] or job.get("total_hint", 0),
+                "related_questions": fetched["related_questions"],
+                "from_cache": False,
+                "time_ago": "刚刚",
+            }
+            if tagged_rows:
+                _store_live_topic(domain_name, list(tagged_rows), spec, lbl_source, meta=meta_base)
+
+            if new_raws:
+                last_checkpoint = len(tagged_rows)
+                if use_llm:
+                    with ThreadPoolExecutor(max_workers=workers) as ex:
+                        futs = [ex.submit(tag_one, rec) for rec in new_raws]
+                        for fut in as_completed(futs):
+                            tagged_rows.append(fut.result())
+                            done_cnt = len(tagged_rows)
+                            if (done_cnt <= 5) or (done_cnt % 4 == 0) or (done_cnt == total_target):
+                                _store_live_topic(domain_name, list(tagged_rows), spec, lbl_source, meta=meta_base)
+                                with _LIVE_LOCK:
+                                    job.update({
+                                        "done": done_cnt,
+                                        "total": total_target,
+                                        "pct": round(done_cnt / max(1, total_target) * 100),
+                                        "message": f"实时结构化透视中：{done_cnt} / {total_target} 条…",
+                                        "updated_ts": time.time(),
+                                    })
+                            # 每新增 50 条做一次中途持久化，防长任务中断丢进度
+                            if done_cnt - last_checkpoint >= 50:
+                                last_checkpoint = done_cnt
+                                _persist_live_topic(
+                                    cache_key, domain_name, clean_title, fetched["qid"], fetched["q_url"],
+                                    list(tagged_rows), spec, lbl_source,
+                                    is_complete=False, next_offset=fetched["next_offset"],
+                                    total_hint=meta_base["total_hint"],
+                                )
+                else:
+                    for rec in new_raws:
+                        tagged_rows.append(tag_one(rec))
+                        done_cnt = len(tagged_rows)
+                        if (done_cnt % 5 == 0) or (done_cnt == total_target):
+                            _store_live_topic(domain_name, list(tagged_rows), spec, lbl_source, meta=meta_base)
+                            with _LIVE_LOCK:
+                                job.update({
+                                    "done": done_cnt,
+                                    "total": total_target,
+                                    "pct": round(done_cnt / max(1, total_target) * 100),
+                                    "updated_ts": time.time(),
+                                })
+
+            _store_live_topic(domain_name, list(tagged_rows), spec, lbl_source, meta=meta_base)
+            persisted = _persist_live_topic(
+                cache_key, domain_name, clean_title, fetched["qid"], fetched["q_url"],
+                list(tagged_rows), spec, lbl_source,
+                is_complete=fetched["is_end"], next_offset=fetched["next_offset"],
+                total_hint=meta_base["total_hint"],
+            )
+            with _LIVE_LOCK:
+                job.update({
+                    "status": "done",
+                    "done": len(tagged_rows),
+                    "total": len(tagged_rows),
+                    "pct": 100,
+                    "persisted": persisted,
+                    "message": (
+                        f"透视完成，共 {len(tagged_rows)} 条（已存入社区共享库，后续访问 0 费用秒开）"
+                        if persisted
+                        else f"透视完成，共 {len(tagged_rows)} 条"
+                    ),
+                    "updated_ts": time.time(),
+                })
+        except Exception as e:
+            with _LIVE_LOCK:
+                job.update({
+                    "status": "error",
+                    "error": str(e),
+                    "message": str(e),
+                    "updated_ts": time.time(),
+                })
+        finally:
+            with _LIVE_LOCK:
+                if _ACTIVE_JOB_BY_KEY.get(cache_key) == job_id:
+                    _ACTIVE_JOB_BY_KEY.pop(cache_key, None)
+
+    threading.Thread(target=_worker, daemon=True).start()
+    return {
+        "status": "fetching",
+        "job_id": job_id,
+        "cache_hit": False,
+        "cache_key": cache_key,
+        "title": raw_in,
+        "message": "已启动异步透视任务…",
+    }
+
+
+def get_live_job_status(
+    job_id: str,
+    last_done: int = -1,
+    session_id: str = "",
+    hide_pure_emotion: bool = True,
+) -> dict:
+    with _LIVE_LOCK:
+        job = dict(_LIVE_JOBS.get(job_id) or {})
+    if not job:
+        return {"status": "not_found", "error": "任务不存在或已过期，请重新发起透视。"}
+
+    dom = job.get("domain", "")
+    done = int(job.get("done") or 0)
+    status = job.get("status", "fetching")
+    need_snap = bool(dom and done > 0 and (done > last_done or status == "done"))
+    if need_snap:
+        job["snapshot"] = analyze_data(
+            domain=dom,
+            hide_pure_emotion=hide_pure_emotion,
+            session_id=session_id,
+        )
+    return job
+
+
 def analyze_live_question(url_or_query: str, limit: int = 35) -> dict:
-    """同步版通用实时透视（向后兼容 POST /api/analyze_live_url）。"""
+    """同步版通用实时透视（向后兼容 POST /api/analyze_live_url，自动命中并写入持久化缓存）。"""
+    cache_key, _ = cache_store.normalize_cache_key(url_or_query)
+    cached_rec = cache_store.get_by_key(cache_key)
+    if cached_rec and cached_rec.get("rows"):
+        dom = _hydrate_from_cached_record(cached_rec, bump_view=True)
+        if dom:
+            return {
+                "domain": dom,
+                "question_id": cached_rec.get("qid", ""),
+                "question_url": cached_rec.get("question_url", ""),
+                "title": cached_rec.get("title", ""),
+                "count": len(cached_rec["rows"]),
+                "enriched_count": len(cached_rec["rows"]),
+                "label_source": cached_rec.get("label_source", "社区共享缓存"),
+                "cache_hit": True,
+            }
+
     fetched = _fetch_live_raw_records(url_or_query, limit=limit)
     domain_name = fetched["domain_name"]
     clean_title = fetched["clean_title"]
     raw_records = fetched["raw_records"]
+    spec = _infer_live_stance_spec(clean_title)
     use_llm, workers, lbl_source, tag_one = _resolve_live_tagger(clean_title)
 
     if use_llm:
@@ -2497,7 +3038,24 @@ def analyze_live_question(url_or_query: str, limit: int = 35) -> dict:
     else:
         tagged_rows = [tag_one(r) for r in raw_records]
 
-    _store_live_topic(domain_name, tagged_rows, _infer_live_stance_spec(clean_title), lbl_source)
+    meta_base = {
+        "cache_key": cache_key,
+        "qid": fetched["qid"],
+        "question_url": fetched["q_url"],
+        "title": clean_title,
+        "is_complete": fetched["is_end"],
+        "next_offset": fetched["next_offset"],
+        "total_hint": fetched["total_hint"],
+        "related_questions": fetched["related_questions"],
+        "from_cache": False,
+    }
+    _store_live_topic(domain_name, tagged_rows, spec, lbl_source, meta=meta_base)
+    _persist_live_topic(
+        cache_key, domain_name, clean_title, fetched["qid"], fetched["q_url"],
+        tagged_rows, spec, lbl_source,
+        is_complete=fetched["is_end"], next_offset=fetched["next_offset"],
+        total_hint=fetched["total_hint"],
+    )
     return {
         "domain": domain_name,
         "question_id": fetched["qid"],
@@ -2506,6 +3064,7 @@ def analyze_live_question(url_or_query: str, limit: int = 35) -> dict:
         "count": len(tagged_rows),
         "enriched_count": fetched["search_enriched_cnt"],
         "label_source": lbl_source,
+        "cache_hit": False,
     }
 
 
@@ -2516,11 +3075,38 @@ def stream_live_question(
     hide_pure_emotion: bool = True,
 ):
     """
-    SSE 流式渐进透视生成器（零磁盘存储消耗，无状态流式回传）：
-    - 先产出前 5 条高信息回答，让首屏 2–3 秒立刻绘出光谱、速读与证据卡；
-    - 后续回答每完成一批实时推送最新全景快照，前端丝滑动态刷新。
+    SSE 流式渐进透视生成器（兼容旧入口，优先命中社区持久化缓存，新透视自动落库）。
     """
     try:
+        cache_key, _ = cache_store.normalize_cache_key(url_or_query)
+        cached_rec = cache_store.get_by_key(cache_key)
+        if cached_rec and cached_rec.get("rows"):
+            dom = _hydrate_from_cached_record(cached_rec, bump_view=True)
+            if dom:
+                snap = analyze_data(domain=dom, hide_pure_emotion=hide_pure_emotion, session_id=session_id)
+                yield {
+                    "event": "progress",
+                    "domain": dom,
+                    "title": cached_rec.get("title", ""),
+                    "done": len(cached_rec["rows"]),
+                    "total": len(cached_rec["rows"]),
+                    "pct": 100,
+                    "question_url": cached_rec.get("question_url", ""),
+                    "label_source": cached_rec.get("label_source", "社区共享缓存"),
+                    "cache_hit": True,
+                    "snapshot": snap,
+                }
+                yield {
+                    "event": "done",
+                    "domain": dom,
+                    "title": cached_rec.get("title", ""),
+                    "count": len(cached_rec["rows"]),
+                    "question_url": cached_rec.get("question_url", ""),
+                    "label_source": cached_rec.get("label_source", "社区共享缓存"),
+                    "cache_hit": True,
+                }
+                return
+
         yield {"event": "status", "phase": "fetching", "message": "正在连接知乎开放平台拉取实时回答…"}
         fetched = _fetch_live_raw_records(url_or_query, limit=limit)
         domain_name = fetched["domain_name"]
@@ -2529,6 +3115,17 @@ def stream_live_question(
         total = len(raw_records)
         spec = _infer_live_stance_spec(clean_title)
         use_llm, workers, lbl_source, tag_one = _resolve_live_tagger(clean_title)
+        meta_base = {
+            "cache_key": cache_key,
+            "qid": fetched["qid"],
+            "question_url": fetched["q_url"],
+            "title": clean_title,
+            "is_complete": fetched["is_end"],
+            "next_offset": fetched["next_offset"],
+            "total_hint": fetched["total_hint"],
+            "related_questions": fetched["related_questions"],
+            "from_cache": False,
+        }
 
         yield {
             "event": "fetched",
@@ -2545,7 +3142,7 @@ def stream_live_question(
         step_size = 3 if use_llm else 5
 
         def emit_progress():
-            _store_live_topic(domain_name, list(tagged_rows), spec, lbl_source)
+            _store_live_topic(domain_name, list(tagged_rows), spec, lbl_source, meta=meta_base)
             snap = analyze_data(
                 domain=domain_name,
                 hide_pure_emotion=hide_pure_emotion,
@@ -2582,6 +3179,12 @@ def stream_live_question(
                 if len(tagged_rows) < total:
                     time.sleep(0.08)
 
+        _persist_live_topic(
+            cache_key, domain_name, clean_title, fetched["qid"], fetched["q_url"],
+            list(tagged_rows), spec, lbl_source,
+            is_complete=fetched["is_end"], next_offset=fetched["next_offset"],
+            total_hint=fetched["total_hint"],
+        )
         yield {
             "event": "done",
             "domain": domain_name,
