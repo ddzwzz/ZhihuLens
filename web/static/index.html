@@ -2488,6 +2488,101 @@
       flex-shrink: 0;
     }
 
+    /* 先搜话题、点击再分析候选面板 */
+    .discover-panel {
+      display: none;
+      margin-top: 9px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--hairline-strong);
+    }
+    .discover-panel.show { display: block; }
+    .discover-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .discover-clear {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 11px;
+      cursor: pointer;
+      padding: 2px 5px;
+    }
+    .discover-clear:hover { color: var(--zhihu); }
+    .discover-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      max-height: 220px;
+      overflow-y: auto;
+    }
+    .discover-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 9px;
+      border-radius: 9px;
+      border: 1px solid var(--hairline);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 12.5px;
+      font-weight: 500;
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.14s var(--ease);
+    }
+    .discover-item:hover {
+      border-color: var(--zhihu);
+      background: var(--zhihu-soft);
+      color: var(--zhihu);
+    }
+    .discover-item-title {
+      flex: 1;
+      min-width: 0;
+      line-height: 1.4;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .discover-tag {
+      flex-shrink: 0;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--zhihu-soft);
+      color: var(--zhihu);
+      white-space: nowrap;
+    }
+    .discover-tag.cached {
+      background: var(--emerald-soft);
+      color: var(--emerald);
+      border: 1px solid var(--emerald-border);
+    }
+    .discover-tag.topic {
+      background: var(--surface-soft, #f1f5f9);
+      color: var(--muted);
+    }
+    .discover-fallback {
+      margin-top: 6px;
+      width: 100%;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 11.5px;
+      text-align: left;
+      padding: 4px 2px;
+      cursor: pointer;
+    }
+    .discover-fallback:hover { color: var(--zhihu); text-decoration: underline; }
+
     /* ========== 移动端 / 手机端深度适配（375px–760px） ========== */
     html, body { overflow-x: clip; }
 
@@ -3106,14 +3201,15 @@
       let html = `
         <div class="pop-live-box" id="popLiveBox">
           <div class="pop-live-label">
-            <span>粘贴知乎问题链接（分页拉全量）或搜关键词</span>
-            <span class="sub">同题自动命中共享缓存 · 0费用秒开</span>
+            <span>搜知乎小话题（先选问题，点击再分析）</span>
+            <span class="sub">搜索 0 费用 · 命中缓存秒开</span>
           </div>
           <div class="pop-live-row">
-            <input type="text" class="pop-live-input" id="liveUrlInput" placeholder="粘贴知乎问题链接（拉全量）或输入关键词（如 RTX 5070 值不值）..." />
-            <button type="button" class="pop-live-btn" id="liveUrlBtn">实时透视</button>
+            <input type="text" class="pop-live-input" id="liveUrlInput" placeholder="搜关键词（如 RTX 5070、电车、考公）或直接贴知乎问题链接..." />
+            <button type="button" class="pop-live-btn" id="liveUrlBtn">搜话题</button>
           </div>
           <div class="pop-live-err" id="liveUrlErr"></div>
+          <div class="discover-panel" id="liveDiscoverPanel"></div>
         </div>`;
       if (sharedTopicsMeta.length) {
         html += `<div class="pop-group-title">社区共创 · 其他人搜过的问题（秒开省费）</div>`;
@@ -3135,9 +3231,9 @@
         liveBox.addEventListener("click", (e) => e.stopPropagation());
         const inp = document.getElementById("liveUrlInput");
         const btn = document.getElementById("liveUrlBtn");
-        btn.addEventListener("click", () => submitLiveUrl());
+        btn.addEventListener("click", () => handleLiveSearchOrUrl());
         inp.addEventListener("keydown", (e) => {
-          if (e.key === "Enter") { e.preventDefault(); submitLiveUrl(); }
+          if (e.key === "Enter") { e.preventDefault(); handleLiveSearchOrUrl(); }
         });
       }
 
@@ -3202,6 +3298,96 @@
       } catch (_) {}
     }
 
+    async function handleLiveSearchOrUrl() {
+      const inp = document.getElementById("liveUrlInput");
+      const btn = document.getElementById("liveUrlBtn");
+      const err = document.getElementById("liveUrlErr");
+      const panel = document.getElementById("liveDiscoverPanel");
+      if (!inp || !btn) return;
+      const val = inp.value.trim();
+      if (!val) {
+        if (err) {
+          err.textContent = "请输入想搜的关键词（如「RTX 5070」「电车」）或粘贴知乎问题链接";
+          err.style.display = "block";
+        }
+        inp.focus();
+        return;
+      }
+      if (err) err.style.display = "none";
+
+      // 粘贴了具体知乎问题链接 / 问题 ID：直接进入全量透视（或秒开缓存）
+      if (/zhihu\.com\/question\/\d+/.test(val) || /^\d{6,15}$/.test(val)) {
+        submitLiveUrl(val);
+        return;
+      }
+
+      // 关键词：先调知乎搜索返回具体小话题候选（0 模型费用），用户点击后再分析
+      btn.disabled = true;
+      btn.textContent = "搜索中…";
+      try {
+        const res = await fetch("/api/discover_questions?" + new URLSearchParams({ query: val, count: "8" }).toString());
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "知乎话题检索失败");
+        const items = data.items || [];
+        if (!panel) return;
+        if (!items.length) {
+          panel.innerHTML = `
+            <div class="discover-head">
+              <span>未找到匹配的具体知乎问题</span>
+              <button type="button" class="discover-clear" id="discoverClearBtn">收起</button>
+            </div>
+            <button type="button" class="discover-fallback" id="discoverFallbackBtn">直接按关键词「${esc(val)}」实时透视精选回答 →</button>`;
+        } else {
+          panel.innerHTML = `
+            <div class="discover-head">
+              <span>为你找到 ${items.length} 个知乎小话题 · 点击后开始透视</span>
+              <button type="button" class="discover-clear" id="discoverClearBtn">收起</button>
+            </div>
+            <div class="discover-list">
+              ${items.map((it, idx) => {
+                const tagCls = it.cached ? "cached" : (it.kind === "question" ? "" : "topic");
+                const tagTxt = it.cached
+                  ? `⚡ 秒开·${it.cached_count}条`
+                  : (it.kind === "question" ? "全量透视 →" : "快速透视 →");
+                return `
+                  <button type="button" class="discover-item" data-disc-idx="${idx}">
+                    <span class="discover-item-title">${esc(it.title)}</span>
+                    <span class="discover-tag ${tagCls}">${tagTxt}</span>
+                  </button>`;
+              }).join("")}
+            </div>
+            <button type="button" class="discover-fallback" id="discoverFallbackBtn">或直接按关键词「${esc(val)}」综合透视前 10 条精选 →</button>`;
+        }
+        panel.classList.add("show");
+
+        const clr = document.getElementById("discoverClearBtn");
+        if (clr) clr.addEventListener("click", () => { panel.classList.remove("show"); panel.innerHTML = ""; });
+        const fb = document.getElementById("discoverFallbackBtn");
+        if (fb) fb.addEventListener("click", () => submitLiveUrl(val, { limit: 30 }));
+        panel.querySelectorAll(".discover-item").forEach(b => {
+          b.addEventListener("click", () => {
+            const it = items[Number(b.getAttribute("data-disc-idx"))];
+            if (!it) return;
+            if (it.cached && it.cached_domain) {
+              setPopoverOpen(false);
+              onSelectTopic(it.cached_domain);
+              showToast(`命中社区共享缓存 · ${it.cached_count} 条秒开（0 费用）`);
+            } else {
+              submitLiveUrl(it.target, { limit: it.kind === "question" ? 100 : 30 });
+            }
+          });
+        });
+      } catch (e) {
+        if (err) {
+          err.textContent = e.message || "知乎话题检索失败，请稍后重试";
+          err.style.display = "block";
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "搜话题";
+      }
+    }
+
     async function submitLiveUrl(customInput = "", opts = {}) {
       const inp = document.getElementById("liveUrlInput");
       const btn = document.getElementById("liveUrlBtn");
@@ -3240,7 +3426,7 @@
         startRes = await r.json();
         if (!r.ok) throw new Error(startRes.detail || "实时拉取失败");
       } catch (e) {
-        if (btn) { btn.disabled = false; btn.textContent = "实时透视"; }
+        if (btn) { btn.disabled = false; btn.textContent = "搜话题"; }
         if (err && !customInput) {
           err.textContent = e.message || "实时拉取失败，请核对链接或关键词";
           err.style.display = "block";
@@ -3251,7 +3437,7 @@
       }
 
       if (mySeq !== activePollSeq) return;
-      if (btn) { btn.disabled = false; btn.textContent = "实时透视"; }
+      if (btn) { btn.disabled = false; btn.textContent = "搜话题"; }
       setPopoverOpen(false);
       resetTopicViewState();
 

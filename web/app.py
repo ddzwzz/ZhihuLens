@@ -191,6 +191,19 @@ def api_shared_topics(limit: int = Query(default=30, ge=1, le=60)):
     }
 
 
+@app.get("/api/discover_questions")
+def api_discover_questions(
+    query: str = Query(default=""),
+    count: int = Query(default=8, ge=1, le=12),
+):
+    try:
+        return engine.discover_zhihu_questions(query=query, count=count)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=str(e))
+
+
 @app.post("/api/live_job")
 def api_start_live_job(req: LiveJobRequest, request: Request):
     try:

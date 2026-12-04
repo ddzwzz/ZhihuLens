@@ -109,6 +109,18 @@ class Handler(BaseHTTPRequestHandler):
             })
             return
 
+        if parsed.path == "/api/discover_questions":
+            qs = urllib.parse.parse_qs(parsed.query)
+            q_str = (qs.get("query") or [""])[0]
+            cnt = int((qs.get("count") or ["8"])[0])
+            try:
+                self._send_json(engine.discover_zhihu_questions(query=q_str, count=cnt))
+            except ValueError as e:
+                self._send_json({"detail": str(e)}, 400)
+            except Exception as e:
+                self._send_json({"detail": str(e)}, 502)
+            return
+
         if parsed.path.startswith("/api/live_job/"):
             job_id = parsed.path[len("/api/live_job/"):].strip("/")
             qs = urllib.parse.parse_qs(parsed.query)

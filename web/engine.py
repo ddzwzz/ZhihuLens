@@ -2061,6 +2061,164 @@ def _fetch_zhihu_search_official(query: str, count: int = 10) -> list[dict]:
     return []
 
 
+def _fetch_question_recommendations_official(query: str, count: int = 8) -> list[dict]:
+    """调用知乎官方问题推荐 API（零大模型费用），按关键词返回真实知乎具体问题列表。"""
+    q = (query or "").strip()
+    count = min(max(int(count or 8), 1), 20)
+    secret = os.environ.get("ZHIHU_ACCESS_SECRET", "").strip()
+    if secret:
+        params_dict: dict[str, Any] = {"Count": count}
+        if q:
+            params_dict["Query"] = q
+        params = urllib.parse.urlencode(params_dict)
+        api_url = f"https://developer.zhihu.com/api/v1/user/question_recommendations?{params}"
+        req = urllib.request.Request(
+            api_url,
+            headers={
+                "Authorization": f"Bearer {secret}",
+                "X-Request-Timestamp": str(int(time.time())),
+                "Content-Type": "application/json",
+            },
+            method="GET",
+        )
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        if payload.get("Code") != 0:
+            raise RuntimeError(f"知乎问题发现接口报错：{payload.get('Message') or payload.get('Code')}")
+        return (payload.get("Data") or {}).get("Items") or []
+
+    cli = Path(DEFAULT_ZHIHU_CLI)
+    if cli.exists():
+        cmd = [str(cli), "question", "recommend", "--count", str(count)]
+        if q:
+            cmd.extend(["--query", q])
+        proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", timeout=20, check=False)
+        raw_out = (proc.stdout or proc.stderr or "").strip()
+        try:
+            payload = json.loads(raw_out) if raw_out.startswith("{") else {}
+        except Exception:
+            payload = {}
+        if proc.returncode == 0 and payload.get("Code") == 0:
+            return (payload.get("Data") or {}).get("Items") or []
+    return []
+
+
+def discover_zhihu_questions(query: str, count: int = 8) -> dict:
+    """
+    先搜再点（零大模型费用）：
+    输入关键词，通过知乎开放平台返回 5–8 个具体知乎小话题/问题候选；
+    若某问题已在社区 PostgreSQL 缓存中，自动标出「已缓存 · 秒开」，用户点击后才触发深度分析。
+    """
+    q = (query or "").strip()
+    if len(q) < 1:
+        raise ValueError("请输入想探索的关键词（如：RTX 5070、新能源车、考公、AI 编程）。")
+    count = min(max(int(count or 8), 3), 12)
+
+    # 先查社区已有缓存索引，给已缓存问题打上「秒开」标记
+    cached_by_key = {
+        x["cache_key"]: x
+        for x in cache_store.list_summaries(limit=60, min_items=1)
+        if x.get("cache_key")
+    }
+
+    candidates: list[dict] = []
+    seen_keys: set[str] = set()
+    rec_err = ""
+
+    # 1) 首选知乎官方「按主题发现问题」接口（直接返回可分页拉全量的具体 Question URL）
+    try:
+        rec_items = _fetch_question_recommendations_official(q, count=count)
+    except Exception as e:
+        rec_items = []
+        rec_err = str(e)
+
+    for it in rec_items:
+        title = re.sub(r"\s*[-–—]\s*知乎\s*$", "", _clean_zhihu_text(it.get("Title") or "")).strip()
+        url = str(it.get("Url") or "").strip()
+        m = re.search(r"zhihu\.com/question/(\d+)", url)
+        if not title or not m:
+            continue
+        qid = m.group(1)
+        ckey = f"q:{qid}"
+        if ckey in seen_keys:
+            continue
+        seen_keys.add(ckey)
+        clean_url = f"https://www.zhihu.com/question/{qid}"
+        hit = cached_by_key.get(ckey)
+        candidates.append({
+            "kind": "question",
+            "qid": qid,
+            "title": title,
+            "url": clean_url,
+            "target": clean_url,
+            "cached": bool(hit),
+            "cached_count": int(hit["count"]) if hit else 0,
+            "cached_domain": hit["domain"] if hit else "",
+            "source": "知乎问题发现",
+        })
+
+    # 2) 若问题推荐不足 4 条，用知乎搜索补充高相关问题标题作为候选（去重）
+    if len(candidates) < 4:
+        s_items = _fetch_zhihu_search_official(q, count=10)
+        seen_titles = {c["title"] for c in candidates}
+        for it in s_items:
+            title = re.sub(r"\s*[-–—]\s*知乎\s*$", "", _clean_zhihu_text(it.get("Title") or "")).strip()
+            url = str(it.get("Url") or "").strip()
+            if not title or title in seen_titles:
+                continue
+            m = re.search(r"zhihu\.com/question/(\d+)", url)
+            if m:
+                qid = m.group(1)
+                ckey = f"q:{qid}"
+                if ckey in seen_keys:
+                    continue
+                seen_keys.add(ckey)
+                seen_titles.add(title)
+                clean_url = f"https://www.zhihu.com/question/{qid}"
+                hit = cached_by_key.get(ckey)
+                candidates.append({
+                    "kind": "question",
+                    "qid": qid,
+                    "title": title,
+                    "url": clean_url,
+                    "target": clean_url,
+                    "cached": bool(hit),
+                    "cached_count": int(hit["count"]) if hit else 0,
+                    "cached_domain": hit["domain"] if hit else "",
+                    "source": "知乎搜索",
+                })
+            else:
+                ckey, _ = cache_store.normalize_cache_key(title)
+                if ckey in seen_keys:
+                    continue
+                seen_keys.add(ckey)
+                seen_titles.add(title)
+                hit = cached_by_key.get(ckey)
+                candidates.append({
+                    "kind": "topic",
+                    "qid": "",
+                    "title": title,
+                    "url": url,
+                    "target": title,
+                    "cached": bool(hit),
+                    "cached_count": int(hit["count"]) if hit else 0,
+                    "cached_domain": hit["domain"] if hit else "",
+                    "source": "知乎搜索",
+                    "votes": int(it.get("VoteUpCount") or 0),
+                })
+            if len(candidates) >= count:
+                break
+
+    if not candidates and rec_err:
+        raise RuntimeError(rec_err)
+
+    return {
+        "query": q,
+        "count": len(candidates),
+        "items": candidates[:count],
+    }
+
+
 def _infer_live_stance_spec(title: str) -> dict[str, Any]:
     clean_t = re.sub(r"\s*[-–—]\s*知乎\s*$", "", title).strip()
     clean_t = clean_t.rstrip("？?！!。 ")
