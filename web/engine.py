@@ -1235,21 +1235,68 @@ def analyze_data(
         if stance_dist.get(st, 0) > 0
     ]
 
-    # 小话题全景概览摘要
+    # 小话题全景概览摘要 & 自适应题型识别（debate 正反争议 / compare 对比选型 / open_explore 开放归因）
     top_aspects = [g["aspect"] for g in merged_claims[:4]]
     top_roles = [f"{r.split('/')[0]}({c}人)" for r, c in role_dist.most_common(3)]
     warn_cnt = sum(1 for a in comment_alerts if a["credibility"] == "提示核查/降权")
     good_cnt = sum(1 for a in comment_alerts if a["credibility"] == "增强可信")
     overall_b = to_bar("全量回答总对抗", overall_bar)
+
+    # 聚合 Top 5 核心归因/讨论流派（供开放归因型问题自动切换主舞台，零额外大模型消耗）
+    specific_claims = [g for g in merged_claims if g.get("aspect") not in ("", "核心观点", "其他")]
+    src_claims = specific_claims[:5] if len(specific_claims) >= 3 else merged_claims[:5]
+    aspect_total_mentions = sum(max(1, int(g.get("count") or len(g.get("claims") or []))) for g in src_claims)
+    aspect_spectrum: list[dict[str, Any]] = []
+    running_pct = 0.0
+    for idx, g in enumerate(src_claims):
+        cnt = max(1, int(g.get("count") or len(g.get("claims") or [])))
+        if idx == len(src_claims) - 1 and aspect_total_mentions > 0:
+            pct = round(max(0.0, 100.0 - running_pct), 1)
+        else:
+            pct = round(cnt / max(1, aspect_total_mentions) * 100, 1)
+            running_pct += pct
+        claims_list = g.get("claims") or []
+        pol_counts = Counter(c.get("polarity", "中性/条件") for c in claims_list)
+        dom_pol = pol_counts.most_common(1)[0][0] if pol_counts else "中性/条件"
+        sample_claim = (claims_list[0].get("claim") or "")[:68] if claims_list else ""
+        aspect_spectrum.append({
+            "aspect": g.get("aspect") or f"视角 {idx + 1}",
+            "count": cnt,
+            "share_pct": pct,
+            "sample_claim": sample_claim,
+            "dominant_polarity": dom_pol,
+            "color_idx": idx,
+        })
+
+    with _LIVE_LOCK:
+        live_meta = dict(_LIVE_META.get(domain, {})) if domain in _LIVE_META else None
+
+    title_for_mode = (live_meta or {}).get("title") or stance_spec.get("target") or domain
+    open_cues = ("为什么", "为何", "如何看待", "怎么评价", "怎样看待", "怎么看", "有哪些", "如何破局", "怎么破局", "什么体验", "是怎样的")
+    has_open_cue = any(cue in title_for_mode for cue in open_cues)
+    is_mid_dominant = (
+        overall_b["mid_pct"] >= 65.0
+        or (overall_b["mid_pct"] >= 55.0 and min(overall_b["pro_pct"], overall_b["con_pct"]) < 8.0)
+    )
+    if stance_spec.get("mode_hint") == "compare":
+        question_mode = "compare"
+    elif ((has_open_cue and overall_b["mid_pct"] >= 45.0) or is_mid_dominant) and len(aspect_spectrum) >= 3:
+        question_mode = "open_explore"
+    else:
+        question_mode = "debate"
+
+    if question_mode == "open_explore" and aspect_spectrum:
+        top2_str = "、".join(f"「{x['aspect']}」({x['share_pct']}%)" for x in aspect_spectrum[:2])
+        digest_headline = f"围绕「{stance_spec['target']}」共统计 {len(stats_rows)} 条开放讨论，核心聚焦在 {top2_str} 等 {len(aspect_spectrum)} 大视角流派"
+    else:
+        digest_headline = f"围绕「{stance_spec['target']}」共统计 {len(stats_rows)} 条：{stance_spec['pro_short']} {overall_b['pro_pct']}% · {stance_spec['mid_short']} {overall_b['mid_pct']}% · {stance_spec['con_short']} {overall_b['con_pct']}%"
+
     topic_digest = {
-        "headline": f"围绕「{stance_spec['target']}」共统计 {len(stats_rows)} 条：{stance_spec['pro_short']} {overall_b['pro_pct']}% · {stance_spec['mid_short']} {overall_b['mid_pct']}% · {stance_spec['con_short']} {overall_b['con_pct']}%",
+        "headline": digest_headline,
         "who_speaks": "主力发声群体：" + ("、".join(top_roles) if top_roles else "暂无"),
         "core_focus": "高频讨论切面：" + (" / ".join(top_aspects) if top_aspects else "暂无"),
         "comment_pulse": f"评论区互证：{good_cnt} 条获同经历印证，{warn_cnt} 条有质疑或补充提示",
     }
-
-    with _LIVE_LOCK:
-        live_meta = dict(_LIVE_META.get(domain, {})) if domain in _LIVE_META else None
 
     return {
         "total_in_scope": len(base_scope),
@@ -1273,6 +1320,8 @@ def analyze_data(
         "voice_pulses": voice_pulses,
         "confrontation": {
             "stance_spec": stance_spec,
+            "question_mode": question_mode,
+            "aspect_spectrum": aspect_spectrum,
             "overall": overall_b,
             "vote_weighted": vote_weighted,
             "following_circle": following_circle,
@@ -2223,6 +2272,36 @@ def _infer_live_stance_spec(title: str) -> dict[str, Any]:
     clean_t = re.sub(r"\s*[-–—]\s*知乎\s*$", "", title).strip()
     clean_t = clean_t.rstrip("？?！!。 ")
     short_target = clean_t[:26] + ("…" if len(clean_t) > 26 else "")
+
+    # 自动识别 A vs B 对比型问题（如「5070能打过4070ts吗」「买油车还是电车」「体制内还是大厂」）
+    cmp_m = re.search(
+        r"([A-Za-z0-9\u4e00-\u9fa5]{2,12}?)(?:还是|vs\.?|VS\.?|能打过|打得过|对比|和|与)([A-Za-z0-9\u4e00-\u9fa5]{2,12}?)(?:哪个|哪款|怎么选|选哪个|更值得|更好|更强|更香|吗|$)",
+        clean_t,
+    )
+    if cmp_m and not any(k in clean_t for k in ("为什么", "为何", "如何看待")):
+        opt_a = re.sub(r"^(?:买|选|用|去|读|在|现在|应该|到底)", "", cmp_m.group(1)).strip()[:10]
+        opt_b = re.sub(r"^(?:买|选|用|去|读|在)", "", cmp_m.group(2)).strip()[:10]
+        if len(opt_a) >= 2 and len(opt_b) >= 2 and opt_a != opt_b:
+            return {
+                "target": short_target or "当前对比选项",
+                "mode_hint": "compare",
+                "pro_label": f"偏向 {opt_a} / 更推荐前者",
+                "pro_short": f"偏向 {opt_a}",
+                "mid_label": "视预算与场景权衡",
+                "mid_short": "视场景权衡",
+                "con_label": f"偏向 {opt_b} / 更推荐后者",
+                "con_short": f"偏向 {opt_b}",
+                "stance_names": {
+                    "明确支持/推荐": f"明确偏向 {opt_a}",
+                    "有条件支持": f"有条件偏 {opt_a}",
+                    "中立权衡/视情况": "视场景权衡",
+                    "客观陈述/经历分享": "客观对比实测",
+                    "质疑问题前提/转移焦点": "质疑对比前提",
+                    "有条件反对/慎选": f"有条件偏 {opt_b}",
+                    "明确反对/劝退": f"明确偏向 {opt_b}",
+                },
+            }
+
     return {
         "target": short_target or "当前知乎问题核心命题",
         "pro_label": "正向支持 / 肯定命题",

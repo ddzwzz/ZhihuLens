@@ -2583,6 +2583,100 @@
     }
     .discover-fallback:hover { color: var(--zhihu); text-decoration: underline; }
 
+    /* 多元归因 / 核心流派分布视图（开放探讨型问题自适应主舞台） */
+    .aspect-stack-outer {
+      padding: 3.5px;
+      border-radius: 999px;
+      background: #e9eff8;
+      box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.08);
+      margin: 10px 0 14px;
+    }
+    [data-theme="dark"] .aspect-stack-outer { background: #1e293b; }
+    .aspect-stack-bar {
+      display: flex;
+      height: 22px;
+      border-radius: 999px;
+      overflow: hidden;
+      gap: 2px;
+    }
+    .aspect-seg {
+      height: 100%;
+      cursor: pointer;
+      transition: opacity 0.16s, filter 0.16s;
+      min-width: 6px;
+    }
+    .aspect-seg:hover { filter: brightness(1.08); }
+    .aspect-schools-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 9px;
+    }
+    .aspect-school-card {
+      text-align: left;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--hairline);
+      background: var(--surface);
+      cursor: pointer;
+      transition: all 0.16s var(--ease);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .aspect-school-card:hover {
+      border-color: var(--zhihu);
+      box-shadow: var(--shadow-sm);
+      transform: translateY(-1px);
+    }
+    .aspect-school-card.active {
+      border-color: var(--zhihu);
+      background: var(--zhihu-soft);
+    }
+    .as-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .as-name {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+      min-width: 0;
+    }
+    .as-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .as-pct {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink);
+      flex-shrink: 0;
+    }
+    .as-claim {
+      font-size: 11.5px;
+      color: var(--muted);
+      line-height: 1.45;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .as-meta {
+      font-size: 11px;
+      color: var(--subtle);
+    }
+    @media (max-width: 640px) {
+      .aspect-schools-grid { grid-template-columns: 1fr; gap: 7px; }
+      .aspect-school-card { padding: 9px 11px; }
+    }
+
     /* ========== 移动端 / 手机端深度适配（375px–760px） ========== */
     html, body { overflow-x: clip; }
 
@@ -3052,6 +3146,8 @@
     let focusedRole = "";
     let barMode = "role";
     let spectrumMode = "all";
+    let stageViewMode = "auto";
+    let activeAspectFilter = "";
     let oauthStatus = { configured: false, logged_in: false, mode: "none" };
     let condNavOpen = false;
     let selectedCondTags = [];
@@ -3270,6 +3366,8 @@
       condNavOpen = false;
       focusedRole = "";
       spectrumMode = "all";
+      stageViewMode = "auto";
+      activeAspectFilter = "";
       railMode = "auto";
       poolFilter = "all";
       campFilter = "";
@@ -3600,6 +3698,8 @@
       condNavOpen = false;
       focusedRole = "";
       spectrumMode = "all";
+      stageViewMode = "auto";
+      activeAspectFilter = "";
       railMode = "auto";
       poolFilter = "all";
       campFilter = "";
@@ -4089,6 +4189,9 @@
     function renderConfrontation(conf) {
       if (!conf) return;
       const vw = conf.vote_weighted || null;
+      const qMode = conf.question_mode || "debate";
+      const aspects = conf.aspect_spectrum || [];
+      const showAspects = (stageViewMode === "aspects" || (stageViewMode === "auto" && qMode === "open_explore")) && aspects.length >= 3;
       const useWeighted = Boolean(vw && spectrumMode === "weighted");
       const ov = useWeighted ? vw : conf.overall;
       const sp = conf.stance_spec || {
@@ -4100,114 +4203,189 @@
         con_label: "反对 / 劝退目标选项",
         con_short: "反对",
       };
-      const bg = buildSilkyGradient(ov.pro_pct, ov.mid_pct, ov.con_pct);
-      const t1 = Math.max(2, Math.min(98, ov.pro_pct));
-      const t2 = Math.max(2, Math.min(98, ov.pro_pct + ov.mid_pct));
-      const ticks =
-        (ov.pro_pct > 2 && ov.pro_pct < 98 ? `<span class="silky-tick" style="left:${t1}%;"></span>` : "") +
-        (ov.con_pct > 2 && (ov.pro_pct + ov.mid_pct) < 98 ? `<span class="silky-tick" style="left:${t2}%;"></span>` : "");
 
-      const breakdown = (conf.stance_breakdown || []).map(s => {
-        const dotCls = s.bucket === "pro" ? "pro" : (s.bucket === "con" ? "con" : "mid");
-        return `<span class="sl-item"><span class="sp-dot ${dotCls}"></span>${esc(s.short)} <b class="num">${s.count}</b></span>`;
-      }).join("");
+      const aspectColors = ["#0066ff", "#6366f1", "#10b981", "#f59e0b", "#f43f5e"];
 
-      const unitStr = (n) => useWeighted ? `${Number(n || 0).toLocaleString()} 赞` : `${n} 条`;
-      const rightAnchorHtml = vw
-        ? `
-          <div class="vote-mode-wrap">
-            ${vw.bias_desc ? `<button type="button" class="bias-alert-pill ${vw.significant ? '' : 'calm'}" id="btnBiasToggle" title="点击切换高赞加权口径与全量发声口径对照">${esc(vw.bias_desc)}</button>` : ""}
-            <div class="micro-seg" role="tablist" aria-label="口径切换">
-              <button type="button" class="micro-seg-btn ${!useWeighted ? 'active' : ''}" data-spmode="all">全量发声</button>
-              <button type="button" class="micro-seg-btn ${useWeighted ? 'active' : ''}" data-spmode="weighted">高赞加权</button>
+      if (showAspects) {
+        const segHtml = aspects.map((a, i) => {
+          const c = aspectColors[i % aspectColors.length];
+          return `<div class="aspect-seg" data-aspect="${esc(a.aspect)}" style="width:${Math.max(4, a.share_pct)}%;background:${c};" title="${esc(a.aspect)} · ${a.share_pct}% (${a.count} 次提及)"></div>`;
+        }).join("");
+        const cardsHtml = aspects.map((a, i) => {
+          const c = aspectColors[i % aspectColors.length];
+          const isAct = activeAspectFilter === a.aspect;
+          return `
+            <button type="button" class="aspect-school-card ${isAct ? 'active' : ''}" data-aspect="${esc(a.aspect)}">
+              <div class="as-head">
+                <span class="as-name"><span class="as-dot" style="background:${c};"></span><span>${esc(a.aspect)}</span></span>
+                <span class="as-pct num">${a.share_pct}%</span>
+              </div>
+              ${a.sample_claim ? `<div class="as-claim">${esc(a.sample_claim)}</div>` : ""}
+              <div class="as-meta num">提及 ${a.count} 次 · 点击筛选相关回答</div>
+            </button>`;
+        }).join("");
+
+        document.getElementById("overallBarWrap").innerHTML = `
+          <div class="target-anchor-bar">
+            <div class="target-anchor-pill">
+              <span class="target-tag">多元归因 · 核心流派</span>
+              <span>围绕「<strong>${esc(sp.target)}</strong>」自动聚出 ${aspects.length} 大视角流派</span>
             </div>
-          </div>`
-        : `
-          <div class="target-key-hint">
-            <span><i class="sp-dot pro"></i>${esc(sp.pro_short)}</span>
-            <span><i class="sp-dot mid"></i>${esc(sp.mid_short)}</span>
-            <span><i class="sp-dot con"></i>${esc(sp.con_short)}</span>
-          </div>`;
-
-      document.getElementById("overallBarWrap").innerHTML = `
-        <div class="target-anchor-bar">
-          <div class="target-anchor-pill">
-            <span class="target-tag">立场锚定宾语</span>
-            <span>针对「<strong>${esc(sp.target)}</strong>」${useWeighted ? ` <span class="num" style="font-size:11.5px;color:var(--muted);">· 按 ${vw.voted_count} 条带赞回答共 ${Number(vw.total_votes || 0).toLocaleString()} 赞加权</span>` : ""}</span>
-          </div>
-          ${rightAnchorHtml}
-        </div>
-        <div class="spectrum-kpis">
-          <div class="sp-side camp-btn ${campFilter === 'pro' ? 'camp-active-pro' : ''}" data-camp="pro" title="点击筛选证据池只看该阵营">
-            <div class="sp-pct pro num">${ov.pro_pct}%</div>
-            <div class="sp-sub num"><span class="sp-dot pro"></span>${esc(sp.pro_label)} · ${unitStr(ov.pro)}</div>
-          </div>
-          <div class="sp-side center camp-btn ${campFilter === 'mid' ? 'camp-active-mid' : ''}" data-camp="mid" title="点击筛选证据池只看该阵营">
-            <div class="sp-pct mid num">${ov.mid_pct}%</div>
-            <div class="sp-sub num"><span class="sp-dot mid"></span>${esc(sp.mid_label)} · ${unitStr(ov.mid)}</div>
-          </div>
-          <div class="sp-side right camp-btn ${campFilter === 'con' ? 'camp-active-con' : ''}" data-camp="con" title="点击筛选证据池只看该阵营">
-            <div class="sp-pct con num">${ov.con_pct}%</div>
-            <div class="sp-sub num">${esc(sp.con_label)} · ${unitStr(ov.con)}<span class="sp-dot con"></span></div>
-          </div>
-        </div>
-        <div class="silky-track-wrap">
-          <div class="sp-tooltip" id="spTooltip"></div>
-          <div class="silky-track-outer">
-            <div class="silky-track" style="background:${bg};">
-              ${ticks}
-              <div class="silky-hit-zones">
-                ${ov.pro_pct > 0 ? `<div class="silky-zone ${campFilter && campFilter !== 'pro' ? 'dimmed' : ''}" data-camp="pro" style="width:${ov.pro_pct}%;"></div>` : ""}
-                ${ov.mid_pct > 0 ? `<div class="silky-zone ${campFilter && campFilter !== 'mid' ? 'dimmed' : ''}" data-camp="mid" style="width:${ov.mid_pct}%;"></div>` : ""}
-                ${ov.con_pct > 0 ? `<div class="silky-zone ${campFilter && campFilter !== 'con' ? 'dimmed' : ''}" data-camp="con" style="width:${ov.con_pct}%;"></div>` : ""}
+            <div class="vote-mode-wrap">
+              <div class="micro-seg" role="tablist" aria-label="主视图切换">
+                <button type="button" class="micro-seg-btn active" data-stageview="aspects">核心流派</button>
+                <button type="button" class="micro-seg-btn" data-stageview="stance">倾向分布</button>
               </div>
             </div>
           </div>
-        </div>
-        ${breakdown ? `<div class="stance-legend">${breakdown}</div>` : ""}`;
+          <div class="aspect-stack-outer">
+            <div class="aspect-stack-bar">${segHtml}</div>
+          </div>
+          <div class="aspect-schools-grid">${cardsHtml}</div>`;
 
-      document.getElementById("overallBarWrap").querySelectorAll(".micro-seg-btn").forEach(btn => {
-        btn.addEventListener("click", () => {
-          const next = btn.getAttribute("data-spmode");
-          if (next !== spectrumMode) {
-            spectrumMode = next;
+        document.getElementById("overallBarWrap").querySelectorAll("[data-stageview]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            stageViewMode = btn.getAttribute("data-stageview");
             renderConfrontation(conf);
-          }
+          });
         });
-      });
-      const biasBtn = document.getElementById("btnBiasToggle");
-      if (biasBtn) {
-        biasBtn.addEventListener("click", () => {
-          spectrumMode = spectrumMode === "weighted" ? "all" : "weighted";
-          renderConfrontation(conf);
+        document.getElementById("overallBarWrap").querySelectorAll("[data-aspect]").forEach(el => {
+          el.addEventListener("click", () => {
+            const asp = el.getAttribute("data-aspect") || "";
+            activeAspectFilter = activeAspectFilter === asp ? "" : asp;
+            document.getElementById("queryInput").value = activeAspectFilter;
+            analyze();
+            if (activeAspectFilter) {
+              document.getElementById("cardsWrap").scrollIntoView({ behavior: "smooth", block: "nearest" });
+            }
+          });
+        });
+      } else {
+        const bg = buildSilkyGradient(ov.pro_pct, ov.mid_pct, ov.con_pct);
+        const t1 = Math.max(2, Math.min(98, ov.pro_pct));
+        const t2 = Math.max(2, Math.min(98, ov.pro_pct + ov.mid_pct));
+        const ticks =
+          (ov.pro_pct > 2 && ov.pro_pct < 98 ? `<span class="silky-tick" style="left:${t1}%;"></span>` : "") +
+          (ov.con_pct > 2 && (ov.pro_pct + ov.mid_pct) < 98 ? `<span class="silky-tick" style="left:${t2}%;"></span>` : "");
+
+        const breakdown = (conf.stance_breakdown || []).map(s => {
+          const dotCls = s.bucket === "pro" ? "pro" : (s.bucket === "con" ? "con" : "mid");
+          return `<span class="sl-item"><span class="sp-dot ${dotCls}"></span>${esc(s.short)} <b class="num">${s.count}</b></span>`;
+        }).join("");
+
+        const unitStr = (n) => useWeighted ? `${Number(n || 0).toLocaleString()} 赞` : `${n} 条`;
+        const stageSwitchPill = aspects.length >= 3
+          ? `<div class="micro-seg" role="tablist" aria-label="主视图切换">
+               <button type="button" class="micro-seg-btn" data-stageview="aspects">核心流派</button>
+               <button type="button" class="micro-seg-btn active" data-stageview="stance">倾向分布</button>
+             </div>`
+          : "";
+        const rightAnchorHtml = vw
+          ? `
+            <div class="vote-mode-wrap">
+              ${vw.bias_desc ? `<button type="button" class="bias-alert-pill ${vw.significant ? '' : 'calm'}" id="btnBiasToggle" title="点击切换高赞加权口径与全量发声口径对照">${esc(vw.bias_desc)}</button>` : ""}
+              <div class="micro-seg" role="tablist" aria-label="口径切换">
+                <button type="button" class="micro-seg-btn ${!useWeighted ? 'active' : ''}" data-spmode="all">全量发声</button>
+                <button type="button" class="micro-seg-btn ${useWeighted ? 'active' : ''}" data-spmode="weighted">高赞加权</button>
+              </div>
+              ${stageSwitchPill}
+            </div>`
+          : `
+            <div class="vote-mode-wrap">
+              ${stageSwitchPill}
+              <div class="target-key-hint">
+                <span><i class="sp-dot pro"></i>${esc(sp.pro_short)}</span>
+                <span><i class="sp-dot mid"></i>${esc(sp.mid_short)}</span>
+                <span><i class="sp-dot con"></i>${esc(sp.con_short)}</span>
+              </div>
+            </div>`;
+
+        document.getElementById("overallBarWrap").innerHTML = `
+          <div class="target-anchor-bar">
+            <div class="target-anchor-pill">
+              <span class="target-tag">${qMode === "compare" ? "对比选型阵营" : "立场锚定宾语"}</span>
+              <span>针对「<strong>${esc(sp.target)}</strong>」${useWeighted ? ` <span class="num" style="font-size:11.5px;color:var(--muted);">· 按 ${vw.voted_count} 条带赞回答共 ${Number(vw.total_votes || 0).toLocaleString()} 赞加权</span>` : ""}</span>
+            </div>
+            ${rightAnchorHtml}
+          </div>
+          <div class="spectrum-kpis">
+            <div class="sp-side camp-btn ${campFilter === 'pro' ? 'camp-active-pro' : ''}" data-camp="pro" title="点击筛选证据池只看该阵营">
+              <div class="sp-pct pro num">${ov.pro_pct}%</div>
+              <div class="sp-sub num"><span class="sp-dot pro"></span>${esc(sp.pro_label)} · ${unitStr(ov.pro)}</div>
+            </div>
+            <div class="sp-side center camp-btn ${campFilter === 'mid' ? 'camp-active-mid' : ''}" data-camp="mid" title="点击筛选证据池只看该阵营">
+              <div class="sp-pct mid num">${ov.mid_pct}%</div>
+              <div class="sp-sub num"><span class="sp-dot mid"></span>${esc(sp.mid_label)} · ${unitStr(ov.mid)}</div>
+            </div>
+            <div class="sp-side right camp-btn ${campFilter === 'con' ? 'camp-active-con' : ''}" data-camp="con" title="点击筛选证据池只看该阵营">
+              <div class="sp-pct con num">${ov.con_pct}%</div>
+              <div class="sp-sub num">${esc(sp.con_label)} · ${unitStr(ov.con)}<span class="sp-dot con"></span></div>
+            </div>
+          </div>
+          <div class="silky-track-wrap">
+            <div class="sp-tooltip" id="spTooltip"></div>
+            <div class="silky-track-outer">
+              <div class="silky-track" style="background:${bg};">
+                ${ticks}
+                <div class="silky-hit-zones">
+                  ${ov.pro_pct > 0 ? `<div class="silky-zone ${campFilter && campFilter !== 'pro' ? 'dimmed' : ''}" data-camp="pro" style="width:${ov.pro_pct}%;"></div>` : ""}
+                  ${ov.mid_pct > 0 ? `<div class="silky-zone ${campFilter && campFilter !== 'mid' ? 'dimmed' : ''}" data-camp="mid" style="width:${ov.mid_pct}%;"></div>` : ""}
+                  ${ov.con_pct > 0 ? `<div class="silky-zone ${campFilter && campFilter !== 'con' ? 'dimmed' : ''}" data-camp="con" style="width:${ov.con_pct}%;"></div>` : ""}
+                </div>
+              </div>
+            </div>
+          </div>
+          ${breakdown ? `<div class="stance-legend">${breakdown}</div>` : ""}`;
+
+        document.getElementById("overallBarWrap").querySelectorAll("[data-stageview]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            stageViewMode = btn.getAttribute("data-stageview");
+            renderConfrontation(conf);
+          });
+        });
+        document.getElementById("overallBarWrap").querySelectorAll(".micro-seg-btn[data-spmode]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const next = btn.getAttribute("data-spmode");
+            if (next !== spectrumMode) {
+              spectrumMode = next;
+              renderConfrontation(conf);
+            }
+          });
+        });
+        const biasBtn = document.getElementById("btnBiasToggle");
+        if (biasBtn) {
+          biasBtn.addEventListener("click", () => {
+            spectrumMode = spectrumMode === "weighted" ? "all" : "weighted";
+            renderConfrontation(conf);
+          });
+        }
+
+        document.getElementById("overallBarWrap").querySelectorAll(".camp-btn").forEach(el => {
+          el.addEventListener("click", () => toggleCampFilter(el.getAttribute("data-camp")));
+        });
+
+        // 光谱热区 Hover 悬浮浮标 + 点击筛阵营
+        const tipEl = document.getElementById("spTooltip");
+        const sbList = conf.stance_breakdown || [];
+        const tipMeta = {
+          pro: { title: `${sp.pro_label} · ${ov.pro_pct}% (${unitStr(ov.pro)})`, subs: sbList.filter(x => x.bucket === "pro"), cx: ov.pro_pct / 2 },
+          mid: { title: `${sp.mid_label} · ${ov.mid_pct}% (${unitStr(ov.mid)})`, subs: sbList.filter(x => x.bucket === "mid"), cx: ov.pro_pct + ov.mid_pct / 2 },
+          con: { title: `${sp.con_label} · ${ov.con_pct}% (${unitStr(ov.con)})`, subs: sbList.filter(x => x.bucket === "con"), cx: ov.pro_pct + ov.mid_pct + ov.con_pct / 2 },
+        };
+        document.getElementById("overallBarWrap").querySelectorAll(".silky-zone").forEach(zone => {
+          const camp = zone.getAttribute("data-camp");
+          zone.addEventListener("mouseenter", () => {
+            const info = tipMeta[camp];
+            if (!info || !tipEl) return;
+            const subTxt = info.subs.map(s => `${s.short} ${s.count}`).join(" · ");
+            tipEl.innerHTML = `<div class="num"><b>${esc(info.title)}</b></div><div class="sp-tooltip-sub">${esc(subTxt || "点击筛选下方证据池")} · 点击切片</div>`;
+            tipEl.style.left = `${Math.max(16, Math.min(84, info.cx))}%`;
+            tipEl.classList.add("show");
+          });
+          zone.addEventListener("mouseleave", () => { if (tipEl) tipEl.classList.remove("show"); });
+          zone.addEventListener("click", () => toggleCampFilter(camp));
         });
       }
-
-      document.getElementById("overallBarWrap").querySelectorAll(".camp-btn").forEach(el => {
-        el.addEventListener("click", () => toggleCampFilter(el.getAttribute("data-camp")));
-      });
-
-      // 光谱热区 Hover 悬浮浮标 + 点击筛阵营
-      const tipEl = document.getElementById("spTooltip");
-      const sbList = conf.stance_breakdown || [];
-      const tipMeta = {
-        pro: { title: `${sp.pro_label} · ${ov.pro_pct}% (${unitStr(ov.pro)})`, subs: sbList.filter(x => x.bucket === "pro"), cx: ov.pro_pct / 2 },
-        mid: { title: `${sp.mid_label} · ${ov.mid_pct}% (${unitStr(ov.mid)})`, subs: sbList.filter(x => x.bucket === "mid"), cx: ov.pro_pct + ov.mid_pct / 2 },
-        con: { title: `${sp.con_label} · ${ov.con_pct}% (${unitStr(ov.con)})`, subs: sbList.filter(x => x.bucket === "con"), cx: ov.pro_pct + ov.mid_pct + ov.con_pct / 2 },
-      };
-      document.getElementById("overallBarWrap").querySelectorAll(".silky-zone").forEach(zone => {
-        const camp = zone.getAttribute("data-camp");
-        zone.addEventListener("mouseenter", () => {
-          const info = tipMeta[camp];
-          if (!info || !tipEl) return;
-          const subTxt = info.subs.map(s => `${s.short} ${s.count}`).join(" · ");
-          tipEl.innerHTML = `<div class="num"><b>${esc(info.title)}</b></div><div class="sp-tooltip-sub">${esc(subTxt || "点击筛选下方证据池")} · 点击切片</div>`;
-          tipEl.style.left = `${Math.max(16, Math.min(84, info.cx))}%`;
-          tipEl.classList.add("show");
-        });
-        zone.addEventListener("mouseleave", () => { if (tipEl) tipEl.classList.remove("show"); });
-        zone.addEventListener("click", () => toggleCampFilter(camp));
-      });
 
       // 知乎 OAuth「我关注的答主」置顶信息茧房对照卡
       const fPin = document.getElementById("followingPinCard");
