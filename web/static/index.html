@@ -3,89 +3,89 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ZhihuLens · 知乎观点读本</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2318181b'/%3E%3Ccircle cx='14.5' cy='14.5' r='6.5' fill='none' stroke='white' stroke-width='2.2'/%3E%3Ccircle cx='14.5' cy='14.5' r='2.2' fill='white'/%3E%3Cpath d='M19.8 19.8l4.8 4.8' stroke='white' stroke-width='2.3' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <title>ZhihuLens · 知乎认知透视镜</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%230066ff'/%3E%3Ccircle cx='14.5' cy='14.5' r='7' fill='none' stroke='white' stroke-width='2.4'/%3E%3Ccircle cx='14.5' cy='14.5' r='2.6' fill='white'/%3E%3Cpath d='M20 20l5 5' stroke='white' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E" />
   <style>
     :root {
-      /* 纸墨刊物 × 数据新闻色板（克制、印刷感、零炫光） */
-      --bg: #f6f5f2;
+      /* 瓷白蓝调编辑部美学色板 */
+      --bg: #f5f7fb;
       --surface: #ffffff;
-      --surface-soft: #f4f3ef;
-      --surface-recessed: #f0efe9;
-      --ink: #18181b;
-      --ink-2: #3f3f46;
-      --muted: #71717a;
-      --subtle: #a1a1aa;
-      --hairline: #e7e5df;
-      --hairline-strong: #d5d2ca;
+      --surface-soft: #f8fafd;
+      --surface-recessed: #f2f5fa;
+      --ink: #0f172a;
+      --ink-2: #334155;
+      --muted: #64748b;
+      --subtle: #94a3b8;
+      --hairline: rgba(15, 23, 42, 0.075);
+      --hairline-strong: rgba(15, 23, 42, 0.13);
 
-      /* 沉稳印刷蓝 */
-      --zhihu: #155eef;
-      --zhihu-deep: #104bc2;
-      --zhihu-soft: #eef4ff;
-      --zhihu-border: #c3d6fb;
-      --zhihu-ring: rgba(21, 94, 239, 0.14);
+      /* 知乎钴蓝体系 */
+      --zhihu: #0066ff;
+      --zhihu-deep: #0052d9;
+      --zhihu-soft: #eef5ff;
+      --zhihu-border: rgba(0, 102, 255, 0.22);
+      --zhihu-ring: rgba(0, 102, 255, 0.16);
 
-      /* 克制语义色（陶土朱砂红 / 松柏墨绿 / 温润赭石） */
-      --rose: #c63d34;
-      --rose-soft: #fdf2f1;
-      --rose-border: #f3cbc8;
+      /* 语义对抗与核查色彩 */
+      --rose: #e11d48;
+      --rose-soft: #fff1f3;
+      --rose-border: rgba(225, 29, 72, 0.2);
 
-      --emerald: #1f7a54;
-      --emerald-soft: #eff7f3;
-      --emerald-border: #bfe0d1;
+      --emerald: #059669;
+      --emerald-soft: #ecfdf5;
+      --emerald-border: rgba(5, 150, 105, 0.22);
 
-      --amber: #9a6700;
-      --amber-soft: #faf5e8;
-      --amber-border: #eadab3;
+      --amber: #b45309;
+      --amber-soft: #fffbeb;
+      --amber-border: rgba(217, 119, 6, 0.24);
 
-      --radius-xl: 12px;
-      --radius-lg: 10px;
-      --radius-md: 8px;
-      --radius-sm: 6px;
+      --radius-xl: 22px;
+      --radius-lg: 16px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
 
-      --shadow-sm: 0 1px 2px rgba(24, 24, 27, 0.04);
-      --shadow-card: 0 1px 2px rgba(24, 24, 27, 0.035);
-      --shadow-hover: 0 3px 10px rgba(24, 24, 27, 0.06);
-      --shadow-popover: 0 12px 32px -8px rgba(24, 24, 27, 0.14), 0 1px 3px rgba(24, 24, 27, 0.06);
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.03), 0 10px 30px -12px rgba(15, 23, 42, 0.07);
+      --shadow-hover: 0 4px 12px rgba(15, 23, 42, 0.05), 0 16px 32px -12px rgba(0, 102, 255, 0.11);
+      --shadow-popover: 0 12px 36px -6px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.05);
       --ease: cubic-bezier(0.22, 1, 0.36, 1);
     }
 
-    /* ========== 护眼暖炭黑深色模式（Linear / 刊物夜读质感） ========== */
+    /* ========== 护眼深夜蓝黑模式（知乎午夜质感） ========== */
     [data-theme="dark"] {
-      --bg: #111214;
-      --surface: #181a1d;
-      --surface-soft: #1f2227;
-      --surface-recessed: #15171a;
-      --ink: #f4f4f5;
-      --ink-2: #d4d4d8;
-      --muted: #a1a1aa;
-      --subtle: #71717a;
-      --hairline: #272a30;
-      --hairline-strong: #363a42;
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-soft: #162033;
+      --surface-recessed: #0f172a;
+      --ink: #f1f5f9;
+      --ink-2: #cbd5e1;
+      --muted: #94a3b8;
+      --subtle: #64748b;
+      --hairline: rgba(148, 163, 184, 0.13);
+      --hairline-strong: rgba(148, 163, 184, 0.22);
 
-      --zhihu: #4c8bf5;
-      --zhihu-deep: #3b7ae8;
-      --zhihu-soft: rgba(76, 139, 245, 0.13);
-      --zhihu-border: rgba(76, 139, 245, 0.32);
-      --zhihu-ring: rgba(76, 139, 245, 0.22);
+      --zhihu: #3b82f6;
+      --zhihu-deep: #2563eb;
+      --zhihu-soft: rgba(59, 130, 246, 0.16);
+      --zhihu-border: rgba(59, 130, 246, 0.36);
+      --zhihu-ring: rgba(59, 130, 246, 0.25);
 
-      --rose: #e06c65;
-      --rose-soft: rgba(224, 108, 101, 0.12);
-      --rose-border: rgba(224, 108, 101, 0.28);
+      --rose: #fb7185;
+      --rose-soft: rgba(244, 63, 94, 0.14);
+      --rose-border: rgba(251, 113, 133, 0.3);
 
-      --emerald: #3fb984;
-      --emerald-soft: rgba(63, 185, 132, 0.12);
-      --emerald-border: rgba(63, 185, 132, 0.28);
+      --emerald: #34d399;
+      --emerald-soft: rgba(16, 185, 129, 0.14);
+      --emerald-border: rgba(52, 211, 153, 0.3);
 
-      --amber: #d8a648;
-      --amber-soft: rgba(216, 166, 72, 0.12);
-      --amber-border: rgba(216, 166, 72, 0.28);
+      --amber: #fbbf24;
+      --amber-soft: rgba(245, 158, 11, 0.14);
+      --amber-border: rgba(251, 191, 36, 0.3);
 
-      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
-      --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.26);
-      --shadow-hover: 0 4px 14px rgba(0, 0, 0, 0.36);
-      --shadow-popover: 0 16px 38px -8px rgba(0, 0, 0, 0.65);
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+      --shadow-card: 0 2px 10px rgba(0, 0, 0, 0.28), 0 12px 32px -12px rgba(0, 0, 0, 0.45);
+      --shadow-hover: 0 6px 18px rgba(0, 0, 0, 0.4), 0 14px 32px -12px rgba(59, 130, 246, 0.22);
+      --shadow-popover: 0 18px 44px -6px rgba(0, 0, 0, 0.65), 0 2px 8px rgba(0, 0, 0, 0.35);
     }
     [data-theme="dark"] body {
       background-image:
@@ -163,12 +163,9 @@
     html { scroll-behavior: smooth; }
     body {
       margin: 0;
-      background-color: var(--bg);
-      background-image:
-        radial-gradient(960px 360px at 50% -110px, rgba(0, 102, 255, 0.075), transparent 72%),
-        radial-gradient(rgba(15, 23, 42, 0.04) 1px, transparent 1px);
-      background-size: 100% 100%, 22px 22px;
-      background-attachment: scroll, scroll;
+      background-color: #f7f9fc;
+      background-image: radial-gradient(1080px 380px at 50% -130px, rgba(0, 102, 255, 0.055), transparent 72%);
+      background-repeat: no-repeat;
       color: var(--ink);
       font-family: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI", sans-serif;
       font-size: 14px;
@@ -1319,10 +1316,10 @@
       transition: all 0.16s var(--ease);
     }
     .rail-card:hover { transform: translateY(-1px); border-color: rgba(0, 102, 255, 0.2); box-shadow: var(--shadow-hover); }
-    .rail-card.warn { border-left-color: var(--rose); background: linear-gradient(90deg, #fff5f7 0%, #ffffff 36%); }
-    .rail-card.good { border-left-color: var(--emerald); background: linear-gradient(90deg, #f0fdf8 0%, #ffffff 36%); }
-    .rail-card.pulse-deep { border-left-color: var(--zhihu); background: linear-gradient(90deg, #f4f9ff 0%, #ffffff 36%); }
-    .rail-card.pulse-emo { border-left-color: #f59e0b; background: linear-gradient(90deg, #fffcf2 0%, #ffffff 36%); }
+    .rail-card.warn { border-left-color: var(--rose); background: #fff; }
+    .rail-card.good { border-left-color: var(--emerald); background: #fff; }
+    .rail-card.pulse-deep { border-left-color: var(--zhihu); background: #fff; }
+    .rail-card.pulse-emo { border-left-color: #d97706; background: #fff; }
     .rail-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 5px; flex-wrap: wrap; }
     .rail-tag {
       font-size: 11px;
@@ -1777,7 +1774,7 @@
     .sp-side.camp-btn.camp-active-mid { background: #fff; border-color: rgba(100, 116, 139, 0.35); box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06); }
     .sp-side.camp-btn.camp-active-con { background: #fff; border-color: rgba(225, 29, 72, 0.35); box-shadow: 0 2px 10px rgba(225, 29, 72, 0.1); }
 
-    /* ========== 群体认知反差雷达条 ========== */
+    /* ========== 群体认知反差条 ========== */
     .contrast-radar {
       display: none;
       align-items: center;
@@ -1785,10 +1782,10 @@
       gap: 12px;
       flex-wrap: wrap;
       margin-bottom: 13px;
-      padding: 9px 14px;
+      padding: 10px 14px;
       border-radius: 12px;
-      background: linear-gradient(90deg, rgba(0, 102, 255, 0.055) 0%, rgba(225, 29, 72, 0.045) 100%);
-      border: 1px solid rgba(0, 102, 255, 0.13);
+      background: var(--surface-soft);
+      border: 1px solid var(--hairline);
       font-size: 12.5px;
       color: var(--ink-2);
     }
@@ -1797,8 +1794,9 @@
     .contrast-badge {
       font-size: 11px;
       font-weight: 700;
-      color: #fff;
-      background: linear-gradient(135deg, var(--zhihu), #4f46e5);
+      color: var(--zhihu);
+      background: var(--zhihu-soft);
+      border: 1px solid var(--zhihu-border);
       padding: 2px 8px;
       border-radius: 6px;
       white-space: nowrap;
@@ -1831,12 +1829,12 @@
       border: 1px solid var(--hairline);
     }
     .clash-col.pro {
-      background: linear-gradient(180deg, #f5f9ff 0%, #ffffff 100%);
-      border-top: 2px solid rgba(0, 102, 255, 0.45);
+      background: #fff;
+      border-top: 2px solid rgba(0, 102, 255, 0.55);
     }
     .clash-col.con {
-      background: linear-gradient(180deg, #fff6f7 0%, #ffffff 100%);
-      border-top: 2px solid rgba(225, 29, 72, 0.45);
+      background: #fff;
+      border-top: 2px solid rgba(225, 29, 72, 0.5);
     }
     .clash-col-head {
       display: flex;
@@ -2677,214 +2675,12 @@
       .aspect-school-card { padding: 9px 11px; }
     }
 
-    /* ========== 纸墨刊物精修覆写层（全面去 AI 模板感） ========== */
-    body, [data-theme="dark"] body {
-      background-image: none !important;
-      background-color: var(--bg);
-    }
-    .topbar {
-      background: rgba(255, 255, 255, 0.96);
-      backdrop-filter: none;
-      -webkit-backdrop-filter: none;
-      border-bottom: 1px solid var(--hairline);
-    }
-    [data-theme="dark"] .topbar { background: rgba(24, 26, 29, 0.96); }
-    .brand-emblem {
-      width: 28px;
-      height: 28px;
-      border-radius: 7px;
-      background: #18181b;
-      box-shadow: none;
-    }
-    [data-theme="dark"] .brand-emblem { background: #f4f4f5; }
-    [data-theme="dark"] .brand-emblem svg { stroke: #18181b; }
-    [data-theme="dark"] .brand-emblem svg circle[fill] { fill: #18181b; }
-
-    /* 收紧过度圆润的胶囊，恢复编辑部建筑感边角 */
-    .topic-trigger, .btn, .pure-switch, .source-link, .oauth-pill-btn, .q-chip, .contrast-chip, .live-action-btn, .shared-q-chip, .f-tag, .icon-btn {
-      border-radius: 8px;
-    }
-    .topic-trigger { background: var(--surface); box-shadow: none; padding: 6.5px 11px 6.5px 12px; }
-    .topic-trigger:hover { border-color: var(--hairline-strong); background: var(--surface-soft); box-shadow: none; }
-    .topic-dot { width: 6px; height: 6px; box-shadow: none; }
-    .topic-count-pill { border-radius: 5px; background: var(--surface-soft); color: var(--muted); }
-    .topic-popover { border-radius: 10px; background: var(--surface); backdrop-filter: none; }
-    .pure-switch.active { background: var(--ink); border-color: var(--ink); color: #fff; box-shadow: none; }
-    [data-theme="dark"] .pure-switch.active { background: #f4f4f5; border-color: #f4f4f5; color: #18181b; }
-    [data-theme="dark"] .pure-switch.active .sw-knob { background: #18181b; }
-    .pure-badge { border-radius: 4px; }
-
-    /* 主卡与编辑部导语（拆除蓝盒套娃） */
-    .hero-card {
-      border-radius: var(--radius-xl);
-      box-shadow: var(--shadow-card);
-      padding: 26px 30px 24px;
-    }
-    .scope-pill {
-      border-radius: 5px;
-      background: var(--surface-soft);
-      border-color: var(--hairline);
-      color: var(--ink-2);
-      padding: 2.5px 8px;
-      font-size: 11.5px;
-    }
-    .scope-dot { width: 5px; height: 5px; box-shadow: none; background: var(--zhihu); }
-    .engine-pill { border-radius: 5px; background: transparent; border-color: var(--hairline); padding: 2.5px 8px; }
-    .hero-title {
-      font-size: 26px;
-      letter-spacing: -0.025em;
-      margin: 0 0 14px;
-    }
-    .digest {
-      background: transparent !important;
-      border: none !important;
-      border-left: 2.5px solid var(--ink) !important;
-      border-radius: 0 !important;
-      padding: 2px 0 2px 14px !important;
-      margin: 0 0 20px !important;
-      box-shadow: none !important;
-    }
-    .digest-badge {
-      background: transparent !important;
-      color: var(--muted) !important;
-      border: 1px solid var(--hairline-strong) !important;
-      border-radius: 4px !important;
-      padding: 0 5px !important;
-      font-size: 11px !important;
-    }
-
-    /* 数据新闻式无图标大数字 KPI 带 */
-    .kpi-strip {
-      border-radius: 8px;
-      background: var(--surface);
-      border: 1px solid var(--hairline);
-      margin-bottom: 20px;
-    }
-    .kpi-icon { display: none !important; }
-    .kpi-cell { padding: 13px 16px; gap: 0; }
-    .kpi-label { font-size: 11.5px; color: var(--muted); margin-bottom: 4px; }
-    .kpi-val { font-size: 22px; font-weight: 700; color: var(--ink); }
-    .kpi-val.c-blue { color: var(--ink); }
-
-    /* 平直精准的数据条（去果冻高光与蓝色渐变底） */
-    .spectrum-stage {
-      background: var(--surface-soft) !important;
-      border: 1px solid var(--hairline) !important;
-      border-radius: 10px;
-      padding: 18px 20px;
-    }
-    [data-theme="dark"] .spectrum-stage { background: #1d2024 !important; border-color: var(--hairline) !important; }
-    .target-anchor-bar { border-bottom-color: var(--hairline); padding-bottom: 10px; margin-bottom: 14px; }
-    .target-tag {
-      background: var(--surface);
-      color: var(--ink-2);
-      border: 1px solid var(--hairline-strong);
-      border-radius: 5px;
-      font-weight: 600;
-    }
-    .sp-pct { font-size: 28px; }
-    .sp-pct.mid { font-size: 20px; }
-    .silky-track-outer, .aspect-stack-outer {
-      padding: 0;
-      background: transparent !important;
-      box-shadow: none !important;
-      border-radius: 4px;
-    }
-    .silky-track, .aspect-stack-bar {
-      height: 12px;
-      border-radius: 4px;
-      box-shadow: none !important;
-    }
-    .silky-track::after { display: none; }
-    .silky-hit-zones { border-radius: 4px; }
-    .silky-tick { width: 2px; background: var(--surface); box-shadow: none; }
-    .mini-silky { height: 7px; border-radius: 3px; box-shadow: none; }
-    .aspect-mini-bar, .ask-mini-bar { height: 5px; border-radius: 3px; }
-    .stance-legend { border-top-style: solid; border-top-color: var(--hairline); }
-
-    /* 分段控件与反差条（去亮紫渐变胶囊） */
-    .seg-control, .micro-seg {
-      background: var(--surface-recessed);
-      border-radius: 7px;
-      padding: 2.5px;
-    }
-    [data-theme="dark"] .seg-control, [data-theme="dark"] .micro-seg { background: #23262c; }
-    .seg-btn, .micro-seg-btn { border-radius: 5px; }
-    .seg-btn.active, .micro-seg-btn.active { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-sm); }
-    [data-theme="dark"] .seg-btn.active, [data-theme="dark"] .micro-seg-btn.active { background: #141619; color: var(--ink); }
-    .contrast-radar {
-      background: var(--surface-soft) !important;
-      border: 1px solid var(--hairline) !important;
-      border-radius: 8px;
-      padding: 10px 14px;
-    }
-    .contrast-badge {
-      background: var(--ink) !important;
-      color: #fff !important;
-      border-radius: 4px;
-      font-weight: 600;
-    }
-    [data-theme="dark"] .contrast-badge { background: #f4f4f5 !important; color: #18181b !important; }
-    .contrast-chip.pk-primary { background: var(--ink); border-color: var(--ink); color: #fff; }
-    .contrast-chip.pk-primary:hover { background: #27272a; }
-    [data-theme="dark"] .contrast-chip.pk-primary { background: #f4f4f5; border-color: #f4f4f5; color: #18181b; }
-
-    /* 按人群查观点卡片（去蓝色顶部发光线与渐变底） */
-    .ask-card {
-      background: var(--surface) !important;
-      border: 1px solid var(--hairline) !important;
-      border-radius: var(--radius-lg);
-      box-shadow: var(--shadow-card);
-    }
-    .ask-title svg.ic, .panel-title svg.ic, .ask-input-wrap > svg.ic { color: var(--muted); }
-    .ask-input-wrap { border-radius: 8px; box-shadow: none; }
-    .btn-send {
-      background: var(--ink) !important;
-      border-radius: 6px;
-      box-shadow: none !important;
-    }
-    .btn-send:hover { background: #27272a !important; transform: none; box-shadow: none !important; }
-    [data-theme="dark"] .btn-send { background: #f4f4f5 !important; color: #18181b !important; }
-    [data-theme="dark"] .btn-send svg.ic { color: #18181b !important; }
-    .ask-answer { border-color: var(--hairline-strong); border-radius: 10px; box-shadow: none; }
-    .ask-ans-head { background: var(--surface-soft) !important; border-bottom-color: var(--hairline); }
-
-    /* 拆除正反双栏 & 右栏彩色渐变贴纸 */
-    .panel { border-radius: var(--radius-lg); box-shadow: var(--shadow-card); }
-    .aspect-card { border-radius: 8px; box-shadow: none; }
-    .aspect-card:hover { border-color: var(--hairline-strong); box-shadow: var(--shadow-sm); }
-    .cond-banner {
-      background: var(--amber-soft);
-      border-color: var(--amber-border);
-      border-radius: 6px;
-      color: var(--ink-2);
-    }
-    .cond-badge { background: transparent; border: 1px solid var(--amber-border); border-radius: 4px; }
-    .clash-col { border-radius: 8px; background: var(--surface) !important; border: 1px solid var(--hairline); }
-    .clash-col.pro { background: var(--surface) !important; border-top: 2px solid var(--zhihu); }
-    .clash-col.con { background: var(--surface) !important; border-top: 2px solid var(--rose); }
-    [data-theme="dark"] .clash-col.pro, [data-theme="dark"] .clash-col.con { background: var(--surface) !important; }
-
-    .rail-card { border-radius: 8px; border-left-width: 2.5px; box-shadow: none; }
-    .rail-card:hover { transform: none; border-color: var(--hairline-strong); box-shadow: var(--shadow-sm); }
-    .rail-card.warn, .rail-card.good, .rail-card.pulse-deep, .rail-card.pulse-emo { background: var(--surface) !important; }
-    [data-theme="dark"] .rail-card.warn, [data-theme="dark"] .rail-card.good, [data-theme="dark"] .rail-card.pulse-deep, [data-theme="dark"] .rail-card.pulse-emo { background: var(--surface) !important; }
-    .rail-tag, .stance-pill, .mtag, .emo-pill, .pop-cnt, .pop-shared-tag, .pop-live-tag, .discover-tag { border-radius: 5px; }
-
-    .ans-card { border-radius: 10px; box-shadow: none; }
-    .ans-card:hover { transform: none; border-color: var(--hairline-strong); box-shadow: var(--shadow-hover); }
-    .following-pin-card { background: var(--surface-soft) !important; border-color: var(--hairline-strong); border-radius: 8px; }
-    .stream-banner { border-radius: 8px; background: var(--surface); border: 1px solid var(--hairline-strong); color: var(--ink); box-shadow: var(--shadow-sm); }
-
-    /* 确保任何嵌套 Grid/Flex 子项绝不撑破手机 390px 宽度 */
+    /* ========== 移动端 / 手机端深度适配（375px–760px） ========== */
+    html, body { overflow-x: clip; }
     .topbar-inner, .hero-card, .ask-card, .panel, .insight-grid > *, .digest, .spectrum-stage, .breakdown-box, .bars-grid > *, .kpi-cell, .sp-side, .clash-col {
       min-width: 0;
       max-width: 100%;
     }
-    .digest, .contrast-left, .target-anchor-pill, .ask-sub { overflow-wrap: anywhere; }
-
-    /* ========== 移动端 / 手机端深度适配（375px–760px） ========== */
-    html, body { overflow-x: clip; }
 
     @media (max-width: 760px) {
       .topbar-inner {
@@ -2961,14 +2757,15 @@
       .live-action-bar { padding: 8px 10px; gap: 6px; font-size: 11.5px; }
       .live-action-btn { font-size: 11.5px; padding: 4px 10px; }
 
-      .kpi-strip { gap: 0; }
-      .kpi-cell { padding: 11px 10px; gap: 0; min-width: 0; overflow: hidden; }
+      .kpi-strip { gap: 8px; }
+      .kpi-cell { padding: 11px 10px; gap: 9px; }
+      .kpi-icon { width: 30px; height: 30px; border-radius: 8px; }
       .kpi-label { font-size: 11px; }
-      .kpi-val { font-size: 19px; }
+      .kpi-val { font-size: 18px; }
       .kpi-val small { font-size: 10.5px; display: block; margin-left: 0; margin-top: 1px; }
 
-      .spectrum-stage { padding: 14px 12px; border-radius: 10px; }
-      .target-anchor-bar { flex-direction: column; align-items: flex-start; gap: 8px; }
+      .spectrum-stage { padding: 14px 12px; border-radius: 14px; }
+      .target-anchor-row { flex-direction: column; align-items: flex-start; gap: 6px; }
       .target-anchor-pill { flex-wrap: wrap; font-size: 12px; }
       .spectrum-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
       .sp-side.camp-btn { padding: 4px 5px; }
@@ -2984,11 +2781,11 @@
       .seg-control { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
       .seg-btn { padding: 5px 10px; font-size: 11.5px; }
 
-      .ask-card { padding: 15px 13px; border-radius: 10px; }
-      .ask-input-wrap { padding: 5px 5px 5px 10px; gap: 6px; }
+      .ask-card { padding: 15px 13px; border-radius: 16px; }
+      .ask-input-wrap { padding: 6px 6px 6px 12px; gap: 6px; }
       .ask-input-wrap .kbd { display: none; }
       .ask-input-wrap input { font-size: 16px; }
-      .btn-send { padding: 8px 12px; font-size: 12.5px; }
+      .ask-submit { padding: 8px 14px; font-size: 12.5px; }
 
       .cards-grid { grid-template-columns: 1fr; gap: 12px; }
       .ans-card { padding: 14px 14px 13px; }
@@ -3017,7 +2814,7 @@
         <span class="brand-wordmark">
           <span class="brand-name">ZhihuLens</span>
           <span class="brand-sep"></span>
-          <span class="brand-sub">知乎观点读本</span>
+          <span class="brand-sub">知乎认知透视镜</span>
         </span>
       </a>
 
@@ -3026,7 +2823,7 @@
         <button type="button" class="topic-trigger" id="topicTrigger" aria-haspopup="listbox" aria-expanded="false">
           <span class="topic-trigger-left">
             <span class="topic-dot" id="topicDot"></span>
-            <span class="topic-trigger-label" id="topicTriggerLabel">正在加载话题...</span>
+            <span class="topic-trigger-label" id="topicTriggerLabel">正在加载话题全景...</span>
           </span>
           <span class="topic-trigger-right">
             <span class="topic-count-pill num" id="topicTriggerCount">--</span>
@@ -3037,9 +2834,9 @@
       </div>
 
       <div class="top-actions">
-        <button type="button" class="pure-switch active" id="pureBtn" aria-pressed="true" title="仅在阅读区隐藏纯情绪宣泄（情绪≥4且干货≤2），保留带情绪的高干货好回答，且纯情绪内容仍完整计入统计">
+        <button type="button" class="pure-switch active" id="pureBtn" aria-pressed="true" title="仅从阅读区折叠纯情绪宣泄（情绪≥4且干货≤2），保留带情绪的高干货好回答，且纯情绪内容仍完整计入全景统计">
           <span class="sw-track"><span class="sw-knob"></span></span>
-          <span id="pureLabel">隐藏纯情绪</span>
+          <span id="pureLabel">已折叠纯情绪</span>
           <span class="pure-badge num" id="pureBadge"></span>
         </button>
         <button type="button" class="btn" id="filterToggleBtn" aria-expanded="false">
@@ -3114,16 +2911,16 @@
     <section class="hero-card">
       <div class="hero-top-meta">
         <div class="meta-left">
-          <span class="scope-pill"><span class="scope-dot"></span><span id="heroBadge">单题全量</span></span>
-          <span class="engine-pill" id="labelSourcePill" title="该话题结构化标签的生成来源">离线标注</span>
+          <span class="scope-pill"><span class="scope-dot"></span><span id="heroBadge">单问题全量透视</span></span>
+          <span class="engine-pill" id="labelSourcePill" title="该话题结构化标签的生成来源">Teacher 大模型标注</span>
         </div>
         <div class="hero-meta-actions">
           <button type="button" class="source-link" id="shareInsightBtn" title="复制当前话题速读摘要与直达深链" style="cursor:pointer;">
             <svg class="ic" viewBox="0 0 24 24" style="width:13px;height:13px;"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
-            <span>分享</span>
+            <span>分享洞察</span>
           </button>
           <a class="source-link" id="heroSourceLink" href="#" target="_blank" rel="noopener" style="display:none;">
-            <span>知乎原问题</span>
+            <span>查看知乎原问题</span>
             <svg class="ic" viewBox="0 0 24 24" style="width:13px;height:13px;"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
           </a>
         </div>
@@ -3211,15 +3008,15 @@
       </div>
     </section>
 
-    <!-- 第一屏 B：按人群查观点 -->
+    <!-- 第一屏 B：独立 Perplexity 质感定向群体追问台 -->
     <section class="ask-card">
       <div class="ask-head">
         <span class="ask-title">
           <svg class="ic" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-          按人群查观点
+          定向群体追问
         </span>
         <div class="ask-head-right">
-          <span class="ask-sub">按身份特征查「某类人怎么看这个问题」，附原回答链接</span>
+          <span class="ask-sub">按身份特征实时综合「……的人对这个问题的回答是什么？」并附原文溯源</span>
           <button type="button" class="oauth-pill-btn" id="condNavToggleBtn" style="display:none;" aria-expanded="false" title="勾选符合自身情况的条件标签，找「和我一样的人」怎么选">
             <svg class="ic" viewBox="0 0 24 24" style="width:13.5px;height:13.5px;"><path d="M4 21v-7"/><path d="M4 10V3"/><path d="M12 21v-9"/><path d="M12 8V3"/><path d="M20 21v-5"/><path d="M20 12V3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
             <span>条件匹配</span>
@@ -3228,10 +3025,10 @@
       </div>
       <div class="ask-input-wrap">
         <svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-        <input id="askInput" type="text" placeholder="试试查某一类人：如「专业人士怎么看？」「一线亲历者的前提是什么？」" />
+        <input id="askInput" type="text" placeholder="试试追问某一类人：例如「专业人士怎么看？」「一线亲历者的前提条件是什么？」" />
         <span class="kbd" title="按 / 快速聚焦">/</span>
         <button type="button" class="btn-send" id="askSubmitBtn">
-          <span>查看观点</span>
+          <span>定向综合</span>
           <svg class="ic" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
         </button>
       </div>
@@ -3247,7 +3044,7 @@
         <div class="panel-head">
           <h2 class="panel-title">
             <svg class="ic" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
-            核心观点整理
+            核心观点全景简并
           </h2>
           <div class="seg-control" role="tablist">
             <button type="button" class="seg-btn active" id="btnClaimsClash" role="tab" aria-selected="true">正反交锋</button>
@@ -3265,11 +3062,11 @@
         <div class="panel-head">
           <h2 class="panel-title">
             <svg class="ic" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-            评论区对照
+            评论互证与声量
           </h2>
           <div class="seg-control" role="tablist">
             <button type="button" class="seg-btn active" id="btnRailAlerts" role="tab">评论互证 <span class="seg-cnt num" id="cntAlerts">0</span></button>
-            <button type="button" class="seg-btn" id="btnRailPulses" role="tab">代表声音</button>
+            <button type="button" class="seg-btn" id="btnRailPulses" role="tab">代表声量</button>
           </div>
         </div>
         <div class="rail-scroll-shell">
@@ -3284,19 +3081,19 @@
       <div class="panel-head" style="margin-bottom:10px;">
         <h2 class="panel-title" style="font-size:14.5px;">
           <svg class="ic" viewBox="0 0 24 24"><path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z"/><path d="M7 7h.01"/></svg>
-          按标签筛选
+          随话题自动生长的动态 Tag 分面
         </h2>
         <button type="button" class="btn" id="clearFacetsBtn" style="display:none;padding:4px 11px;font-size:11.5px;">清空已选</button>
       </div>
       <div id="facetsBody"></div>
     </section>
 
-    <!-- 第三屏：原回答一览 -->
+    <!-- 第三屏：原回答证据池 -->
     <section class="panel">
       <div class="panel-head">
         <h2 class="panel-title">
           <svg class="ic" viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
-          原回答一览
+          原回答证据池
           <span class="panel-hint num" id="poolCount" style="font-weight:500;"></span>
         </h2>
         <div class="seg-control" id="poolFilterSeg" role="tablist">
@@ -3312,14 +3109,14 @@
       </div>
 
       <details class="noise-drawer" id="noiseDrawer" style="display:none;">
-        <summary id="noiseSummary">已隐藏的纯情绪或已过滤回答</summary>
+        <summary id="noiseSummary">已折叠的纯情绪或已过滤回答</summary>
         <div id="noiseList"></div>
       </details>
     </section>
 
     <footer class="site-footer">
-      <div><strong>ZhihuLens · 知乎观点读本</strong> — 把一个知乎问题下的所有回答与评论区对照整理清楚</div>
-      <div>基于知乎开放平台官方接口</div>
+      <div><strong>ZhihuLens · 知乎认知透视镜</strong> — 让一个知乎问题下的所有长短回答与评论区交锋一览无余</div>
+      <div>知乎开放平台官方 API × 正交结构化标注</div>
     </footer>
   </main>
 
@@ -3376,27 +3173,27 @@
     }
     function debouncedAnalyze() { clearTimeout(timer); timer = setTimeout(analyze, 220); }
 
-    /* ========== 数据新闻式利落分段色条（印刷蓝 / 纸灰 / 朱砂红，零雾化高光） ========== */
+    /* ========== 丝滑连续渐变引擎（知乎钴蓝 <-> 瓷雾灰 <-> 珊瑚玫红） ========== */
     function buildSilkyGradient(pro, mid, con) {
       const tot = pro + mid + con;
-      if (tot <= 0) return "#e7e5df";
+      if (tot <= 0) return "#e2e8f0";
       const p1 = Math.max(0, Math.min(100, pro));
       const p2 = Math.max(p1, Math.min(100, pro + mid));
-      const edge = 0.25;
+      const feather = 4.2;
       const stops = [];
       if (p1 > 0) {
-        stops.push(`#155eef 0%`);
-        stops.push(`#155eef ${Math.max(0, p1 - edge)}%`);
+        stops.push(`#0066ff 0%`);
+        stops.push(`#3b82f6 ${Math.max(0, p1 - feather)}%`);
       }
       if (mid > 0) {
-        stops.push(`#d6d3cb ${Math.min(100, p1 + edge)}%`);
-        stops.push(`#d6d3cb ${Math.max(0, p2 - edge)}%`);
+        stops.push(`#cfd8e6 ${Math.min(100, p1 + feather)}%`);
+        stops.push(`#dde5f0 ${Math.max(0, p2 - feather)}%`);
       }
       if (con > 0) {
-        stops.push(`#c63d34 ${Math.min(100, p2 + edge)}%`);
-        stops.push(`#c63d34 100%`);
+        stops.push(`#fb7185 ${Math.min(100, p2 + feather)}%`);
+        stops.push(`#e11d48 100%`);
       } else if (mid === 0) {
-        stops.push(`#155eef 100%`);
+        stops.push(`#60a5fa 100%`);
       }
       return `linear-gradient(90deg, ${stops.join(", ")})`;
     }
@@ -3653,8 +3450,8 @@
               ${items.map((it, idx) => {
                 const tagCls = it.cached ? "cached" : (it.kind === "question" ? "" : "topic");
                 const tagTxt = it.cached
-                  ? `已缓存 · ${it.cached_count}条`
-                  : (it.kind === "question" ? "全量查看 →" : "查看 →");
+                  ? `秒开 · ${it.cached_count}条`
+                  : (it.kind === "question" ? "全量透视 →" : "快速透视 →");
                 return `
                   <button type="button" class="discover-item" data-disc-idx="${idx}">
                     <span class="discover-item-title">${esc(it.title)}</span>
@@ -3835,16 +3632,16 @@
       }
       const parts = [];
       if (liveMeta.from_cache) {
-        parts.push(`<span style="color:var(--emerald);font-weight:600;">社区共享缓存 · ${esc(liveMeta.time_ago || "近期")}</span>`);
+        parts.push(`<span style="color:var(--emerald);font-weight:600;">社区共享缓存 · ${esc(liveMeta.time_ago || "近期")} · 0费用秒开</span>`);
       }
       if (liveMeta.qid && !liveMeta.is_complete && liveMeta.next_offset > 0) {
         const hint = liveMeta.total_hint > 0 ? `（全题约 ${liveMeta.total_hint} 条）` : "";
-        parts.push(`<button type="button" class="live-action-btn" id="btnDigMore">继续拉取 +500 条${hint}</button>`);
+        parts.push(`<button type="button" class="live-action-btn" id="btnDigMore">继续深挖全量 +500 条${hint}</button>`);
       } else if (liveMeta.qid && liveMeta.is_complete) {
         parts.push(`<span style="color:var(--muted);">已覆盖该问题全部可拉取回答</span>`);
       }
       if (liveMeta.question_url || liveMeta.title) {
-        parts.push(`<button type="button" class="live-action-btn ghost" id="btnRefreshLive">刷新</button>`);
+        parts.push(`<button type="button" class="live-action-btn ghost" id="btnRefreshLive">刷新最新</button>`);
       }
       const rel = liveMeta.related_questions || [];
       if (!liveMeta.qid && rel.length) {
@@ -3956,7 +3753,7 @@
       const btn = document.getElementById("pureBtn");
       btn.classList.toggle("active", active);
       btn.setAttribute("aria-pressed", String(active));
-      document.getElementById("pureLabel").textContent = active ? "隐藏纯情绪" : "含纯情绪";
+      document.getElementById("pureLabel").textContent = active ? "已折叠纯情绪" : "折叠纯情绪";
     }
 
     function resetAllFilters() {
@@ -4125,8 +3922,8 @@
           ? dm.question_title
           : (currentDomain === "全部" ? "知乎多领域全库观点全景透视" : `${currentDomain} · 知乎多元观点全景透视`)));
       document.getElementById("heroBadge").textContent = liveOverride
-        ? "实时抓取"
-        : (lm && lm.from_cache ? "社区缓存" : (isSingle ? "单题全量" : (currentDomain === "全部" ? "全库总览" : `领域 · ${currentDomain}`)));
+        ? "实时全量透视"
+        : (lm && lm.from_cache ? "社区共享透视" : (isSingle ? "单问题全量透视" : (currentDomain === "全部" ? "全库总览" : `领域全景 · ${currentDomain}`)));
       document.getElementById("heroTitle").textContent = heroTitle;
       renderLiveActionBar(lm);
 
@@ -4412,7 +4209,7 @@
         con_short: "反对",
       };
 
-      const aspectColors = ["#155eef", "#4e5ba6", "#1f7a54", "#b57b1c", "#c63d34"];
+      const aspectColors = ["#0066ff", "#6366f1", "#10b981", "#f59e0b", "#f43f5e"];
 
       if (showAspects) {
         const segHtml = aspects.map((a, i) => {
@@ -4511,7 +4308,7 @@
         document.getElementById("overallBarWrap").innerHTML = `
           <div class="target-anchor-bar">
             <div class="target-anchor-pill">
-              <span class="target-tag">${qMode === "compare" ? "对比选项" : "讨论焦点"}</span>
+              <span class="target-tag">${qMode === "compare" ? "对比选型阵营" : "立场锚定宾语"}</span>
               <span>针对「<strong>${esc(sp.target)}</strong>」${useWeighted ? ` <span class="num" style="font-size:11.5px;color:var(--muted);">· 按 ${vw.voted_count} 条带赞回答共 ${Number(vw.total_votes || 0).toLocaleString()} 赞加权</span>` : ""}</span>
             </div>
             ${rightAnchorHtml}
@@ -4640,7 +4437,7 @@
         radarEl.classList.add("show");
         radarEl.innerHTML = `
           <div class="contrast-left">
-            <span class="contrast-badge">群体分歧</span>
+            <span class="contrast-badge">认知反差发现</span>
             <span>在「<b>${esc(cr.metric_label)}</b>」上，<b>${esc(cr.high_role)}</b>（<b class="num">${cr.high_pct}%</b>）比 <b>${esc(cr.low_role)}</b>（<b class="num">${cr.low_pct}%</b>）高出 <span class="contrast-gap num">+${cr.gap}%</span></span>
           </div>
           <div class="contrast-actions">
