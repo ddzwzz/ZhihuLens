@@ -177,7 +177,7 @@ class LiveUrlRequest(BaseModel):
 
 class LiveJobRequest(BaseModel):
     url: str
-    limit: int = 100
+    limit: int = 500
     force_refresh: bool = False
     continue_from_cache: bool = False
     hide_pure_emotion: bool = True

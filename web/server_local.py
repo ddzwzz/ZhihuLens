@@ -213,7 +213,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 res = engine.start_live_job(
                     url_or_query=payload.get("url", ""),
-                    limit=int(payload.get("limit", 100)),
+                    limit=int(payload.get("limit", 500)),
                     force_refresh=bool(payload.get("force_refresh", False)),
                     continue_from_cache=bool(payload.get("continue_from_cache", False)),
                     hide_pure_emotion=bool(payload.get("hide_pure_emotion", True)),

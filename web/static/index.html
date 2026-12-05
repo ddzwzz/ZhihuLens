@@ -3373,7 +3373,7 @@
               onSelectTopic(it.cached_domain);
               showToast(`命中社区共享缓存 · ${it.cached_count} 条秒开（0 费用）`);
             } else {
-              submitLiveUrl(it.target, { limit: it.kind === "question" ? 100 : 30 });
+              submitLiveUrl(it.target, { limit: it.kind === "question" ? 500 : 30 });
             }
           });
         });
@@ -3407,7 +3407,7 @@
       const mySeq = ++activePollSeq;
 
       const isQuestionUrl = /zhihu\.com\/question\/\d+/.test(url) || /^\d{6,15}$/.test(url);
-      const limit = opts.limit || (isQuestionUrl ? 100 : 30);
+      const limit = opts.limit || (isQuestionUrl ? 500 : 30);
       const hidePe = document.getElementById("chkHidePureEmo").checked;
 
       let startRes;
@@ -3533,7 +3533,7 @@
       }
       if (liveMeta.qid && !liveMeta.is_complete && liveMeta.next_offset > 0) {
         const hint = liveMeta.total_hint > 0 ? `（全题约 ${liveMeta.total_hint} 条）` : "";
-        parts.push(`<button type="button" class="live-action-btn" id="btnDigMore">继续深挖全量 +150 条${hint}</button>`);
+        parts.push(`<button type="button" class="live-action-btn" id="btnDigMore">继续深挖全量 +500 条${hint}</button>`);
       } else if (liveMeta.qid && liveMeta.is_complete) {
         parts.push(`<span style="color:var(--muted);">已覆盖该问题全部可拉取回答</span>`);
       }
@@ -3559,19 +3559,19 @@
       const digBtn = document.getElementById("btnDigMore");
       if (digBtn) {
         digBtn.addEventListener("click", () => {
-          submitLiveUrl(liveMeta.question_url || liveMeta.qid, { limit: 150, continueFromCache: true });
+          submitLiveUrl(liveMeta.question_url || liveMeta.qid, { limit: 500, continueFromCache: true });
         });
       }
       const refBtn = document.getElementById("btnRefreshLive");
       if (refBtn) {
         refBtn.addEventListener("click", () => {
-          submitLiveUrl(liveMeta.question_url || liveMeta.title, { limit: liveMeta.qid ? 100 : 30, forceRefresh: true });
+          submitLiveUrl(liveMeta.question_url || liveMeta.title, { limit: liveMeta.qid ? 500 : 30, forceRefresh: true });
         });
       }
       bar.querySelectorAll("[data-drill-url]").forEach(b => {
         b.addEventListener("click", () => {
           const u = b.getAttribute("data-drill-url");
-          if (u) submitLiveUrl(u, { limit: 100 });
+          if (u) submitLiveUrl(u, { limit: 500 });
         });
       });
     }

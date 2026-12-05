@@ -1970,11 +1970,11 @@ def _fetch_question_answers_page(question_url: str, offset: int = 0, limit: int 
 def _fetch_question_answers_paginated(
     question_url: str,
     start_offset: int = 0,
-    target_count: int = 100,
-    max_pages: int = 12,
+    target_count: int = 500,
+    max_pages: int = 22,
 ) -> dict[str, Any]:
-    """按官方 Paging.IsEnd + Paging.NextOffset 协议持续翻页，拉取单题大样本/全量回答。"""
-    target_count = min(max(int(target_count), 10), 500)
+    """按官方 Paging.IsEnd + Paging.NextOffset 协议持续翻页，拉取单题全量回答（单次默认上限 500，最高 1000）。"""
+    target_count = min(max(int(target_count), 10), 1000)
     offset = max(0, int(start_offset))
     collected: list[dict] = []
     seen_tokens: set[str] = set()
@@ -2673,7 +2673,7 @@ def _fetch_live_raw_records(
         pag = _fetch_question_answers_paginated(
             q_url,
             start_offset=start_offset,
-            target_count=min(max(int(limit), 10), 500),
+            target_count=min(max(int(limit), 10), 1000),
         )
         qa_items = pag["items"]
         is_end = bool(pag["is_end"])
@@ -2815,7 +2815,7 @@ def _resolve_live_tagger(clean_title: str):
     llm_model = os.environ.get("LLM_MODEL", "").strip()
     use_llm = bool(llm_key and llm_base and llm_model)
     is_student = use_llm and any(k in llm_model.lower() for k in ("zhihulens", "v04", "v03", "lora"))
-    workers = 4 if is_student else (12 if use_llm else 1)
+    workers = 4 if is_student else (16 if use_llm else 1)
     if use_llm:
         lbl_source = f"实时小模型精标 ({llm_model})" if is_student else f"实时大模型精标 ({llm_model})"
     else:
@@ -2889,7 +2889,7 @@ def list_shared_topics(limit: int = 30) -> list[dict]:
 
 def start_live_job(
     url_or_query: str,
-    limit: int = 100,
+    limit: int = 500,
     force_refresh: bool = False,
     continue_from_cache: bool = False,
     hide_pure_emotion: bool = True,
@@ -2903,7 +2903,7 @@ def start_live_job(
     raw_in = (url_or_query or "").strip()
     if len(raw_in) < 2:
         raise ValueError("请输入知乎问题链接（如 https://www.zhihu.com/question/397751632）或任意搜索关键词。")
-    limit = min(max(int(limit or 100), 10), 500)
+    limit = min(max(int(limit or 500), 10), 1000)
     cache_key, qid = cache_store.normalize_cache_key(raw_in)
 
     # 1) 优先查持久化缓存（零 API 费、零知乎额度、毫秒级秒开）
