@@ -1,95 +1,115 @@
 # ZhihuLens · 知乎认知透视镜
 
-> **知乎黑客松 S3｜湾区共创季「AI × 知识与探索」参赛作品**  
-> **核心理念**：不把 500 个回答压缩成 1 段千篇一律的“标准答案”，而是用**自研 8B 正交精标小模型 + 评论区互证引擎**，把纷繁长短讨论还原为一张带**回答者身份、成立前提、时间演化与原文溯源**的「认知地形图」——帮读者 10 秒看清**「什么处境的人，在什么前提下，说了什么话」**，再精准跳转最契合自己的知乎原回答精读。
+> **知乎黑客松 S3｜湾区共创季「AI × 知识与探索」参赛作品**
+>
+> **在线体验**：<https://zhihulens-359582-14-1517871506.sh.run.tcloudbase.com>
+
+![ZhihuLens 封面](assets/cover_1600x900.png)
+
+**ZhihuLens（认知透视镜）** 像透镜一样把知乎单问题下数百条长短不一的回答聚焦成一张可交互的观点分布图谱：它不替用户生成笼统的“标准答案”，而是通过结构化标注还原**立场分布、核心观点流派、不同群体间的观点差异与原始论据**，点击任意统计维度即可溯源至对应的知乎原回答。
 
 ---
 
-## 核心产品能力（全栈实装，深浅双色编辑部体验）
+## 核心功能
 
-1. **「阅读折叠纯情绪 × 全景统计 100% 保真」双层信息架构**
-   - 仅从阅读卡片折叠「高情绪 ≥4 且低干货 ≤2」的纯情绪短评，完整保留「带情绪但有干货」的真知灼见，同时将 100% 样本原样计入全景光谱与指标，绝不丢弃沉默或激昂的大多数。
-2. **显式「立场锚定宾语」与交互式丝滑光谱（双口径对照）**
-   - 每个问题显式锚定统一命题宾语，彻底消除开放争议题极性漂移；支持一键切换 **「全量发声口径 ↔ 高赞加权口径」**，同时看见高共鸣代表观点与全样本分布温差，悬停查看细分构成、点击直筛证据池。
-3. **群体认知反差发现 × 双群体并排对比 PK × 时间趋势演化**
-   - 自动检出样本量充足的不同身份群体间的最大立场反差，支持一键展开双栏并排论点对照；在具多年度时间戳的话题下自动浮现 **「时间趋势」** 视图追踪长期共识漂移。
-4. **知乎开放平台全栈联动：通用即搜即析（SSE 流式渐进透视）× 知乎 OAuth 关注圈对比**
-   - 顶栏支持直接**输入任意搜索关键词或粘贴任意知乎问题链接**，通过官方 API 实时拉取并以 **SSE 流式渐进渲染**动态绘制光谱与证据池（无重型磁盘存储负担，内存轻 LRU 上限可控）；
-   - 按知乎黑客松标准实现服务端 **OAuth 2.0 授权登录与关注列表（`followees`）接口**，置顶「我关注的答主」光谱条与全站大盘对比（未配置 OAuth 凭据前诚实标注「OAuth 预览态」）。
-5. **条件匹配导航器 & 定向群体追问 & 评论互证**
-   - 勾选 1–3 个自身硬条件（身份/场景/细分特征），即刻匹配「与我处境一致的人」的立场与代表结论；右栏自动提取知乎评论区独有的**同经历交叉印证**与**盲区补充/质疑提醒**，每条结论点击直达右侧全文抽屉并一键跳转知乎原文。
+1. **零成本搜题发现 × 全量分页异步分析 × 共享缓存**
+   - 输入关键词或粘贴任意知乎问题链接后，先调用知乎开放平台接口返回具体问题列表（该步零大模型推理成本）；选定问题后触发后台异步分析（单次默认拉取 500 条，最高支持 1,000 条，16 路并发、每 50 条断点落盘至 CloudBase PostgreSQL）。
+   - 任意用户分析过的话题自动沉淀至云端共享库，后续访问约 0.3 秒即可加载，不产生重复推理开销。
+2. **三类题型自适应主视图**
+   - **争议辩论题**：展示支持、中立与反对的完整立场分布光谱；
+   - **选项对比题**：自动提取对比主体，呈现「偏向 A」与「偏向 B」的比例分布；
+   - **开放探索题**：自动聚类 5 个核心观点流派（过滤空泛标签），支持点击流派筛选回答，并可一键切换查看整体倾向分布。
+3. **认知偏差校验与全链路原文溯源**
+   - **阅读折叠纯情绪 × 统计 100% 保真**：仅在阅读列表折叠高情绪、低信息密度的短评，全景统计仍保留 100% 样本。
+   - **身份 × 立场交叉对照 & 高赞偏移校验**：对比「按回答数统计」与「按赞同数加权」的分布差异，直观展示不同发声群体的立场分化；结合评论区互证信号，标出正文与评论区存在明显补充或分歧的回答。
+   - 页面所有数据块与标签均可点击，右侧抽屉直接展示对应知乎原回答摘录与原文跳转链接；完整适配桌面端与移动端，支持亮/暗色主题切换。
+4. **知乎 OAuth 2.0 登录与关注圈视角对比**
+   - 免登录即可完整浏览所有分析功能；支持使用知乎账号 OAuth 授权登录，同步本人关注答主列表（`followees`），置顶对比「我关注的答主」与「全站样本大盘」的观点差异，支持随时一键退出。
 
 ---
 
-## 自训垂类小模型战绩：ZhihuLens Student v0.4（Qwen3-8B LoRA）
+## 推理分工与自训小模型实证（Qwen3-8B LoRA v0.4）
 
-依托 **Schema v1.2 显式宾语 + Evidence-First 隐式推理键序（先抽证据/摘要/前提，再判分类）+ Assistant-Only Loss Masking + LoRA (`r=32, alpha=64`) + NEFTune**，在 **2,362 条**跨 17 领域均衡训练集（源自 **2,138 条**纯净 Teacher 池）上于单卡 NVIDIA L4 完成 2 轮微调。
+- **线上实时分析（DeepSeek API + 前缀缓存）**：线上公网服务采用 DeepSeek API 配合固定系统提示词前缀缓存（单条约 0.002–0.004 元），叠加 PostgreSQL 共享缓存，免去常驻 GPU 固定成本，保证公网弹性可用。
+- **离线降本可行性实证（Qwen3-8B LoRA v0.4）**：为验证知乎大规模存量回答离线建库场景下的降本路径，项目在 2,362 条跨 17 领域训练集上对 Qwen3-8B 进行 LoRA 微调（单卡 NVIDIA L4），并在 **34 条零正文泄露独立盲测集**（[`eval_reports/v04/data-audit.json`](eval_reports/v04/data-audit.json) 通过 SHA-256 校验 `sample_id / user_prompt / answer_body` 零重叠）上对比「喂满 3,078 Token 完整 Schema 的 Fair Baseline」：
 
-在 **34 道零正文泄露独立盲测集**（[data-audit.json](eval_reports/v04/data-audit.json) 完整 SHA-256 核验 `sample_id / user_prompt / answer_body` 均 0 重叠）上，对比**「给原基座喂满 3,078 Tokens 完整 Schema 的 Fair Baseline」**：
-
-| 评测指标 (`N = 34` 正式盲测) | **Fair Base**<br>*(Qwen3-8B + 完整 Schema)* | **v0.1**<br>*(236 条)* | **v0.2**<br>*(582 条)* | **v0.4（最新交付）**<br>*(2,362 条 v1.2)* | **vs Fair Base** |
+| 评测指标 (`N = 34` 独立盲测) | **Fair Base**<br>*(Qwen3-8B + 完整 Schema)* | **v0.1**<br>*(236 条)* | **v0.2**<br>*(582 条)* | **v0.4（微调后）**<br>*(2,362 条 v1.2)* | **变化对比** |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| **平均输入 Prompt Tokens** | `3,077.8` | ~776 | ~776 | **`775.8`** | **节省 74.8%** |
-| **完整 JSON Schema 严格合规率** | `82.4%` | — | — | **`100.0%`** | **`+17.6%`** |
-| **`stance`（核心立场）** | `44.1%` | `52.9%` | `47.1%` | **`82.4%`** | **`+38.3%`** |
+| **平均输入 Prompt Tokens** | `3,077.8` | ~776 | ~776 | **`775.8`** | **下降 74.8%** |
+| **完整 JSON Schema 合规率** | `82.4%` | — | — | **`100.0%`** | **`+17.6%`** |
+| **`stance`（核心立场一致率）** | `44.1%` | `52.9%` | `47.1%` | **`82.4%`** | **`+38.3%`** |
 | **`experience_depth`（经验深度）** | `35.3%` | — | — | **`82.4%`** | **`+47.1%`** |
 | **`comment_signal`（评论互证）** | `38.2%` | `67.6%` | `79.4%` | **`82.4%`** | **`+44.2%`** |
 | **`role_type`（回答者身份）** | `35.3%` | `58.8%` | `73.5%` | **`76.5%`** | **`+41.2%`** |
 | **`domain_fit`（背景相关性）** | `29.4%` | `47.1%` | `52.9%` | **`76.5%`** | **`+47.1%`** |
 | **`content_authenticity`（真实度）** | `58.8%` | — | — | **`73.5%`** | **`+14.7%`** |
 | **`interest_bias`（利益动机）** | `61.8%` | `52.9%` | `61.8%` | **`67.6%`** | **`+5.8%`** |
-| **7 维核心字段宏平均** | `43.3%` | — | — | **`77.3%`** | **`+34.0%`** |
-| **Emotion / Density MAE (1–5分)** | `0.62 / 0.68` | — | — | **`0.29 / 0.47`** | **误差降 53% / 31%** |
+| **7 项离散字段宏平均一致率** | `43.3%` | — | — | **`77.3%`** | **`+34.0%`** |
+| **情绪 / 干货评分 MAE (1–5分)** | `0.62 / 0.68` | — | — | **`0.29 / 0.47`** | **误差降 53% / 31%** |
 
-- 完整可复现审计与评测文件归档于 [`eval_reports/v04/`](eval_reports/v04/)（含 SHA-256 哈希、环境包版本与逐题差异样本）。
-- 一键复现与微调 Notebook：[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ddzwzz/ZhihuLens/blob/main/notebooks/train_qwen3_colab_v04.ipynb)
+- 完整可复现盲测报告与泄露审计归档于 [`eval_reports/v04/`](eval_reports/v04/)。
+- 微调与复现 Notebook：[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ddzwzz/ZhihuLens/blob/main/notebooks/train_qwen3_colab_v04.ipynb)
+
+---
+
+## 适用边界、样本偏差与数据合规声明
+
+- **样本偏差说明**：所有统计比例与观点分布均仅反映当前知乎公开回答样本内的讨论趋势，不代表全网或某一社会群体的绝对定论。
+- **不适用场景**：回答数极少的冷门问题，以及存在唯一客观标准答案的事实查询类问题，不适合使用本工具做群体观点分布解读。
+- **实时接口字段边界**：受限于知乎开放平台分页回答接口的返回字段结构，实时拉取的新问题主要包含回答正文摘要，暂不含作者认证标识与评论区列表；因此评论区互证与完整高赞审计目前主要覆盖预置的 2,228 条精标语料及搜索增强的头部回答，前端已对覆盖口径如实标注。
+- **隐私与数据留存**：严格通过知乎开放平台规范接口获取公开数据；OAuth `access_token` 仅存于服务端内存会话，不下发至浏览器、不落盘持久化，也不用于任何模型训练；云端共享缓存仅保存公开问题的结构化聚合展示数据。
 
 ---
 
 ## 目录结构
 
 ```text
-├── schema/tag_schema.json                     # 正交精细标注 Schema (v1.2，含显式 stance_target)
-├── prompts/teacher_prompt.md                  # Teacher 蒸馏与 Student 推理统一规范
+├── assets/                                    # 项目 Icon (512×512) 与 16:9 封面图
+├── docs/                                      # 产品说明计划书等项目文档
+├── schema/tag_schema.json                     # 结构化标注 Schema (v1.2)
+├── prompts/teacher_prompt.md                  # 标注与推理规范 Prompt
 ├── data/
-│   ├── merged_annotated.jsonl                 # 2,228 条覆盖 17 个话题/领域的全量结构化库
-│   ├── train_sft_chatml.jsonl                 # 2,138 条纯净 Teacher SFT 池（自动隔离评测与学生产物）
-│   ├── train_sft_v04.jsonl                    # 2,362 条 v0.4 通用均衡 Evidence-First 训练集
-│   ├── formal_eval_chatml.jsonl               # 34 条零正文泄露正式盲测集
-│   └── labeled/                               # 各波次分片标注（含 Wave 1–7）
-├── eval_reports/v04/                          # v0.4 可复现盲测报告、公平基线与数据泄露审计
-├── notebooks/
-│   ├── train_qwen3_colab_v04.ipynb            # Colab 一键微调、盲测与可选实时推理 API 隧道
-│   └── train_qwen3_kaggle_v04.ipynb           # Kaggle Free T4 x2 原生 PEFT 零冲突微调版
-├── scripts/
-│   ├── merge_and_validate.py                  # 全量 Schema 校验、分片同序硬校验与 SFT 合并
-│   ├── build_v04_dataset.py                   # 构建 v0.4 均衡 Evidence-First 数据集
-│   ├── precheck.py                            # v1.2 前置质检工具（枚举/宾语/短分面校验）
-│   └── eval_student.py                        # 公平基线与微调小模型盲测评测脚本
+│   ├── merged_annotated.jsonl                 # 2,228 条覆盖 17 个话题/领域的预置全量精标库
+│   ├── train_sft_v04.jsonl                    # 2,362 条 v0.4 均衡训练集
+│   └── formal_eval_chatml.jsonl               # 34 条零正文泄露独立盲测集
+├── eval_reports/v04/                          # v0.4 盲测报告、公平基线与数据泄露审计
+├── notebooks/                                 # Colab / Kaggle 微调与盲测复现 Notebook
+├── scripts/                                   # 数据校验、构建与盲测评测脚本
 ├── web/
-│   ├── engine.py                              # 纯 Python 标准库核心引擎（光谱/PK/OAuth/SSE 实时透视）
-│   ├── server_local.py                        # 零依赖本机一键启动服务（支持 SSE 与 HttpOnly OAuth 会话）
-│   ├── app.py                                 # FastAPI 生产版入口（支持 Docker / 云容器部署）
-│   └── static/index.html                      # 瓷白蓝调 / 护眼午夜深色双主题交互式前端
-├── Dockerfile                                 # 生产容器一键部署
+│   ├── cache_store.py                         # CloudBase PostgreSQL 共享缓存与本地回退存储
+│   ├── engine.py                              # 核心分析引擎（三态视图/异步分页/OAuth/交叉对比）
+│   ├── app.py                                 # FastAPI 生产版服务入口
+│   ├── server_local.py                        # 零第三方依赖本机启动服务
+│   └── static/index.html                      # 响应式亮/暗色双主题交互前端
+├── Dockerfile                                 # 容器镜像构建文件（支持 CloudBase 云托管等）
+├── LICENSE                                    # MIT License
 └── .env.example                               # 环境变量模板（严禁提交任何真实密钥）
 ```
 
 ---
 
-## 快速上手
+## 快速启动与部署
 
-### 1. 本机零依赖启动 Web Demo（无需安装任何第三方库）
+### 1. 本机零依赖启动（无需安装第三方库）
 ```bash
 python web/server_local.py 8088
 # 浏览器打开 http://127.0.0.1:8088
 ```
 
-### 2. 配置知乎开放平台 API、OAuth 登录与自训 v0.4 小模型实时接入
-复制 `.env.example` 为 `.env`（或注入云平台环境变量）：
-- `ZHIHU_ACCESS_SECRET`：启用任意关键词搜索 / 粘贴任意知乎链接实时透视；
-- `ZHIHU_OAUTH_APP_ID` / `ZHIHU_OAUTH_APP_KEY` / `ZHIHU_OAUTH_REDIRECT_URI`：开启真实知乎 OAuth 登录与「我关注的答主」视角对照；
-- `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL`：接入你部署的 **ZhihuLens Qwen3-8B LoRA v0.4**（如 vLLM / Colab 推理隧道）或任意 OpenAI 兼容模型；当 `LLM_MODEL` 含 `zhihulens` / `v04` 时自动使用与训练集 100% 同分布的 775 Token 短 Prompt。
+### 2. 环境变量配置（实时分析与 OAuth）
+复制 `.env.example` 为 `.env`（或配置于云托管平台环境变量中）：
+- `ZHIHU_ACCESS_SECRET`：知乎开放平台密钥，用于实时搜题发现与全量回答分页拉取；
+- `ZHIHU_OAUTH_APP_ID` / `ZHIHU_OAUTH_APP_KEY` / `ZHIHU_OAUTH_REDIRECT_URI`：启用知乎账号 OAuth 登录与关注列表对比；
+- `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL`：配置实时分析大模型（线上默认 DeepSeek API；若接入自部署的 `zhihulens` v0.4 模型，将自动启用 775 Token 短 Prompt）；
+- `CLOUDBASE_ENV_ID` / `CLOUDBASE_APIKEY`（可选）：启用腾讯云 CloudBase PostgreSQL 共享话题缓存，未配置时自动回退至本地 JSON 文件缓存。
 
-### 3. 云端生产部署（FastAPI + Docker）
-仓库根目录自带 `Dockerfile`（运行 `web/app.py`，监听端口 `8000`），可直接部署至 Azure Container Apps / Railway / Render / 任意云服务器获得公网 HTTPS 体验链接。
+### 3. 云端部署
+根目录提供 `Dockerfile`（运行 `web/app.py`），当前线上生产环境部署于**腾讯云 CloudBase 云托管**，保持最小实例数为 1 以消除冷启动延迟。
+
+---
+
+## 致谢与协议
+
+- 感谢 **知乎开放平台** 与 **知乎黑客松 S3** 提供的公开问答检索与 OAuth 授权能力支持；
+- 感谢 **腾讯云 CloudBase** 提供的云托管与 PostgreSQL 数据库支持；
+- 本项目源代码基于 [MIT License](LICENSE) 开源；知乎回答内容版权归原答主及知乎社区所有。
