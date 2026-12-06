@@ -2162,6 +2162,61 @@
       animation: fadeSlide 0.2s var(--ease);
     }
     .following-pin-card.show { display: block; }
+    .oauth-nudge-bar {
+      display: none;
+      margin-bottom: 12px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: linear-gradient(90deg, rgba(0, 102, 255, 0.06) 0%, rgba(0, 102, 255, 0.02) 100%);
+      border: 1px solid var(--zhihu-border);
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .oauth-nudge-bar.show { display: flex; }
+    .oauth-nudge-text {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--ink-2);
+      line-height: 1.45;
+    }
+    .oauth-nudge-text strong { color: var(--ink); font-weight: 700; }
+    .oauth-nudge-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .oauth-nudge-cta {
+      border: none;
+      background: var(--zhihu);
+      color: #fff;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 6px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: opacity 0.16s var(--ease);
+    }
+    .oauth-nudge-cta:hover { opacity: 0.9; }
+    .oauth-nudge-close {
+      border: none;
+      background: transparent;
+      color: var(--ink-3);
+      font-size: 16px;
+      line-height: 1;
+      width: 26px;
+      height: 26px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .oauth-nudge-close:hover { background: rgba(15, 23, 42, 0.06); color: var(--ink); }
     .following-pin-top {
       display: flex;
       align-items: center;
@@ -3093,6 +3148,16 @@
             </button>
           </div>
         </div>
+        <div class="oauth-nudge-bar" id="oauthNudgeBar">
+          <span class="oauth-nudge-text">
+            <svg class="ic" viewBox="0 0 24 24" style="color:var(--zhihu);flex-shrink:0;"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><polyline points="17 11 19 13 23 9"/></svg>
+            <span><strong>开启我的关注圈视角</strong>：登录知乎账号，对比你关注的答主与全站大盘的观点偏差</span>
+          </span>
+          <span class="oauth-nudge-actions">
+            <button type="button" class="oauth-nudge-cta" id="oauthNudgeBtn">知乎一键登录</button>
+            <button type="button" class="oauth-nudge-close" id="oauthNudgeClose" title="暂不提示" aria-label="关闭登录引导">×</button>
+          </span>
+        </div>
         <div class="following-pin-card" id="followingPinCard"></div>
         <div class="contrast-radar" id="contrastRadar"></div>
         <div class="pk-card" id="pkCard"></div>
@@ -3989,6 +4054,11 @@
           topBtn.style.borderColor = "var(--zhihu-border)";
           topBtn.title = oauthStatus.configured ? "使用知乎账号授权登录" : "开启关注圈预览态";
         }
+      }
+      const nudgeBar = document.getElementById("oauthNudgeBar");
+      if (nudgeBar) {
+        const dismissed = sessionStorage.getItem("zhihulens_oauth_nudge_closed") === "1";
+        nudgeBar.classList.toggle("show", Boolean(oauthStatus.configured && !oauthStatus.logged_in && !dismissed));
       }
     }
 
@@ -5231,6 +5301,16 @@
     document.getElementById("oauthCircleBtn").addEventListener("click", toggleOAuthCircle);
     const _topOAuthBtn = document.getElementById("topOAuthBtn");
     if (_topOAuthBtn) _topOAuthBtn.addEventListener("click", toggleOAuthCircle);
+    const _oauthNudgeBtn = document.getElementById("oauthNudgeBtn");
+    if (_oauthNudgeBtn) _oauthNudgeBtn.addEventListener("click", toggleOAuthCircle);
+    const _oauthNudgeClose = document.getElementById("oauthNudgeClose");
+    if (_oauthNudgeClose) {
+      _oauthNudgeClose.addEventListener("click", () => {
+        sessionStorage.setItem("zhihulens_oauth_nudge_closed", "1");
+        const bar = document.getElementById("oauthNudgeBar");
+        if (bar) bar.classList.remove("show");
+      });
+    }
 
     /* ========== 我的立场匹配 / 条件导航器 ========== */
     function renderCondNav(condGroups) {
