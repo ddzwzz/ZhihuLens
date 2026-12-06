@@ -3019,6 +3019,38 @@
       .to-top-fab.show { opacity: 1; pointer-events: auto; transform: translateY(0); }
       [data-theme="dark"] .to-top-fab { background: rgba(15, 23, 42, 0.92); }
     }
+
+    /* ========== 信息密度减负：低频高级区默认折叠 ========== */
+    .collapse-toggle-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      border: 1px solid var(--hairline-strong);
+      background: var(--surface);
+      color: var(--ink-2);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.16s var(--ease);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .collapse-toggle-btn:hover { border-color: var(--zhihu-border); color: var(--zhihu); background: var(--zhihu-soft); }
+    .ask-card.is-collapsed { padding: 14px 22px; }
+    .ask-card.is-collapsed .ask-head { margin-bottom: 0; }
+    .ask-card.is-collapsed .ask-input-wrap,
+    .ask-card.is-collapsed .ask-chips,
+    .ask-card.is-collapsed .ask-result,
+    .ask-card.is-collapsed .cond-nav-box { display: none !important; }
+    .facets-card.is-collapsed { padding: 13px 22px; }
+    .facets-card.is-collapsed .panel-head { margin-bottom: 0 !important; }
+    .facets-card.is-collapsed #facetsBody { display: none; }
+    @media (max-width: 640px) {
+      .ask-card.is-collapsed, .facets-card.is-collapsed { padding: 12px 13px; }
+      .ask-card.is-collapsed .ask-sub { display: none; }
+    }
   </style>
 </head>
 <body>
@@ -3244,19 +3276,20 @@
       </div>
     </section>
 
-    <!-- 第一屏 B：独立 Perplexity 质感定向群体追问台 -->
-    <section class="ask-card">
+    <!-- 第一屏 B：独立 Perplexity 质感定向群体追问台（默认折叠，按需展开降低首屏密度） -->
+    <section class="ask-card is-collapsed" id="askCard">
       <div class="ask-head">
         <span class="ask-title">
           <svg class="ic" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
           定向群体追问
         </span>
         <div class="ask-head-right">
-          <span class="ask-sub">按身份特征实时综合「……的人对这个问题的回答是什么？」并附原文溯源</span>
+          <span class="ask-sub">按回答者身份提问，如“一线从业者怎么看？”</span>
           <button type="button" class="oauth-pill-btn" id="condNavToggleBtn" style="display:none;" aria-expanded="false" title="勾选符合自身情况的条件标签，找「和我一样的人」怎么选">
             <svg class="ic" viewBox="0 0 24 24" style="width:13.5px;height:13.5px;"><path d="M4 21v-7"/><path d="M4 10V3"/><path d="M12 21v-9"/><path d="M12 8V3"/><path d="M20 21v-5"/><path d="M20 12V3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
             <span>条件匹配</span>
           </button>
+          <button type="button" class="collapse-toggle-btn" id="askToggleBtn" aria-expanded="false">展开追问 ▾</button>
         </div>
       </div>
       <div class="ask-input-wrap">
@@ -3312,14 +3345,17 @@
       </div>
     </section>
 
-    <!-- 弹性动态 Tag 分面 -->
-    <section class="facets-card" id="facetsCard" style="display:none;">
+    <!-- 弹性动态 Tag 分面（默认折叠，按需展开降低页面长度与视觉噪音） -->
+    <section class="facets-card is-collapsed" id="facetsCard" style="display:none;">
       <div class="panel-head" style="margin-bottom:10px;">
         <h2 class="panel-title" style="font-size:14.5px;">
           <svg class="ic" viewBox="0 0 24 24"><path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z"/><path d="M7 7h.01"/></svg>
-          随话题自动生长的动态 Tag 分面
+          按细分标签筛选
         </h2>
-        <button type="button" class="btn" id="clearFacetsBtn" style="display:none;padding:4px 11px;font-size:11.5px;">清空已选</button>
+        <div style="display:inline-flex;align-items:center;gap:8px;">
+          <button type="button" class="btn" id="clearFacetsBtn" style="display:none;padding:4px 11px;font-size:11.5px;">清空已选</button>
+          <button type="button" class="collapse-toggle-btn" id="facetsToggleBtn" aria-expanded="false">展开标签 ▾</button>
+        </div>
       </div>
       <div id="facetsBody"></div>
     </section>
@@ -4390,8 +4426,6 @@
       const hasCommentAlerts = (data.comment_alerts || []).length > 0;
       const facts = [
         divergence,
-        td.core_focus ? `<span>高频切面：<b>${esc(strip(td.core_focus))}</b></span>` : "",
-        hasCommentAlerts && td.comment_pulse ? `<span>评论区：<b>${esc(strip(td.comment_pulse))}</b></span>` : "",
         ov.total < 30 ? `<span style="color:var(--ink-3);">样本提示：当前共 ${ov.total} 条公开回答，适合快速浏览观点方向；大样本（≥100 条）更具群体统计参考价值</span>` : "",
       ].filter(Boolean).join("");
 
@@ -5400,6 +5434,30 @@
     if (_oauthNudgeBtn) _oauthNudgeBtn.addEventListener("click", toggleOAuthCircle);
     const _oauthNudgeClose = document.getElementById("oauthNudgeClose");
     {
+      const askCard = document.getElementById("askCard");
+      const askToggleBtn = document.getElementById("askToggleBtn");
+      if (askCard && askToggleBtn) {
+        askToggleBtn.addEventListener("click", () => {
+          const collapsed = askCard.classList.toggle("is-collapsed");
+          askToggleBtn.setAttribute("aria-expanded", String(!collapsed));
+          askToggleBtn.textContent = collapsed ? "展开追问 ▾" : "收起 ▴";
+          if (!collapsed) {
+            const inp = document.getElementById("askInput");
+            if (inp) setTimeout(() => inp.focus(), 60);
+          }
+        });
+      }
+      const facetsCard = document.getElementById("facetsCard");
+      const facetsToggleBtn = document.getElementById("facetsToggleBtn");
+      if (facetsCard && facetsToggleBtn) {
+        facetsToggleBtn.addEventListener("click", () => {
+          const collapsed = facetsCard.classList.toggle("is-collapsed");
+          facetsToggleBtn.setAttribute("aria-expanded", String(!collapsed));
+          facetsToggleBtn.textContent = collapsed ? "展开标签 ▾" : "收起 ▴";
+        });
+      }
+    }
+    {
       const fab = document.createElement("button");
       fab.type = "button";
       fab.className = "to-top-fab";
@@ -5534,6 +5592,12 @@
 
     document.getElementById("condNavToggleBtn").addEventListener("click", () => {
       condNavOpen = !condNavOpen;
+      if (condNavOpen) {
+        const askCard = document.getElementById("askCard");
+        const askToggleBtn = document.getElementById("askToggleBtn");
+        if (askCard) askCard.classList.remove("is-collapsed");
+        if (askToggleBtn) { askToggleBtn.setAttribute("aria-expanded", "true"); askToggleBtn.textContent = "收起 ▴"; }
+      }
       const tray = document.getElementById("condNavTray");
       const btn = document.getElementById("condNavToggleBtn");
       tray.classList.toggle("open", condNavOpen);
