@@ -2485,6 +2485,94 @@
       color: var(--muted);
       flex-shrink: 0;
     }
+    .shared-search-cta {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: var(--zhihu-soft);
+      border: 1px solid var(--zhihu-border);
+      color: var(--zhihu);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: all 0.16s var(--ease);
+    }
+    .shared-search-cta:hover { background: var(--zhihu); color: #fff; border-color: var(--zhihu); }
+    .engine-pill.clickable { cursor: pointer; transition: border-color 0.15s, color 0.15s; }
+    .engine-pill.clickable:hover { border-color: var(--zhihu-border); color: var(--zhihu); }
+    .footer-link-btn {
+      border: none;
+      background: transparent;
+      color: var(--zhihu);
+      font-size: inherit;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 0 2px;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    /* 方法论与盲测评测轻量弹窗（桌面/手机全适配） */
+    .method-mask {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.36);
+      backdrop-filter: blur(4px);
+      z-index: 220;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+    }
+    .method-mask.open { display: flex; }
+    .method-modal {
+      width: min(620px, calc(100vw - 24px));
+      max-height: 84vh;
+      overflow-y: auto;
+      background: var(--surface);
+      color: var(--ink);
+      border: 1px solid var(--hairline-strong);
+      border-radius: 18px;
+      box-shadow: var(--shadow-popover);
+      padding: 20px 22px 22px;
+    }
+    .method-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--hairline);
+      margin-bottom: 14px;
+    }
+    .method-head h3 { margin: 0; font-size: 16px; font-weight: 700; color: var(--ink); }
+    .method-sec { margin-bottom: 15px; }
+    .method-sec:last-child { margin-bottom: 0; }
+    .method-sec h4 { margin: 0 0 6px; font-size: 13px; font-weight: 700; color: var(--ink); }
+    .method-sec p, .method-sec li { margin: 0; font-size: 12.5px; line-height: 1.65; color: var(--ink-2); }
+    .method-sec ul { margin: 4px 0 0 16px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+    .bench-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin: 8px 0;
+    }
+    .bench-cell {
+      background: var(--surface-soft);
+      border: 1px solid var(--hairline);
+      border-radius: 10px;
+      padding: 9px 11px;
+    }
+    .bench-k { font-size: 11px; color: var(--muted); }
+    .bench-v { font-size: 15px; font-weight: 700; color: var(--zhihu); margin-top: 2px; }
+    .bench-sub { font-size: 11px; color: var(--muted); }
+    @media (max-width: 640px) {
+      .method-modal { padding: 16px 15px 18px; border-radius: 14px; }
+      .bench-grid { grid-template-columns: 1fr; }
+    }
 
     /* 先搜话题、点击再分析候选面板 */
     .discover-panel {
@@ -2912,7 +3000,7 @@
       <div class="hero-top-meta">
         <div class="meta-left">
           <span class="scope-pill"><span class="scope-dot"></span><span id="heroBadge">单问题全量透视</span></span>
-          <span class="engine-pill" id="labelSourcePill" title="该话题结构化标签的生成来源">Teacher 大模型标注</span>
+          <span class="engine-pill clickable" id="labelSourcePill" title="点击查看 ZhihuLens 方法论、v0.4 盲测数据与客观局限性说明">Teacher 大模型标注</span>
         </div>
         <div class="hero-meta-actions">
           <button type="button" class="source-link" id="shareInsightBtn" title="复制当前话题速读摘要与直达深链" style="cursor:pointer;">
@@ -3116,9 +3204,62 @@
 
     <footer class="site-footer">
       <div><strong>ZhihuLens · 知乎认知透视镜</strong> — 让一个知乎问题下的所有长短回答与评论区交锋一览无余</div>
-      <div>知乎开放平台官方 API × 正交结构化标注</div>
+      <div>知乎开放平台官方 API × 正交结构化标注 · <button type="button" class="footer-link-btn" id="openMethodBtn">方法论与盲测评测</button></div>
     </footer>
   </main>
+
+  <!-- 方法论与盲测评测透明弹窗 -->
+  <div class="method-mask" id="methodMask" aria-hidden="true">
+    <div class="method-modal" role="dialog" aria-modal="true" aria-labelledby="methodModalTitle">
+      <div class="method-head">
+        <h3 id="methodModalTitle">ZhihuLens 方法论、盲测评测与客观边界</h3>
+        <button type="button" class="btn-close-ans" id="closeMethodBtn" title="关闭 (Esc)">
+          <svg class="ic" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="method-sec">
+        <h4>1. 设计原则与社区友好边界</h4>
+        <ul>
+          <li><b>统计保真 × 情绪干货解耦</b>：「隐藏纯情绪」仅影响下方阅读列表，绝不从统计大盘中剔除样本，且完整保留情绪强烈但含真实账单/一手经历的高干货好回答。</li>
+          <li><b>克制边界</b>：不替读者判事实真假、不给答主打分、不指控水军，仅基于公开回答、身份特征与评论区做结构化对照，每条结论均绑定知乎原文链接可一键核查。</li>
+        </ul>
+      </div>
+      <div class="method-sec">
+        <h4>2. 自训专精模型（Qwen3-8B LoRA v0.4）零泄漏盲测</h4>
+        <p>在 <code>N = 34</code> 零重叠盲测集上（与训练集 <code>sample_id</code> / 正文 0 重合），对比同基座全规则 Prompt 基线：</p>
+        <div class="bench-grid">
+          <div class="bench-cell">
+            <div class="bench-k">Prompt 长度压缩</div>
+            <div class="bench-v num">-74.8%</div>
+            <div class="bench-sub num">3,077.8 → 775.8 tokens</div>
+          </div>
+          <div class="bench-cell">
+            <div class="bench-k">16 维 Schema 完整合规率</div>
+            <div class="bench-v num">100.0%</div>
+            <div class="bench-sub num">基线 82.4% (+17.6%)</div>
+          </div>
+          <div class="bench-cell">
+            <div class="bench-k">7 核心正交维度宏平均</div>
+            <div class="bench-v num">77.3%</div>
+            <div class="bench-sub num">基线 43.3% (+34.0%)</div>
+          </div>
+          <div class="bench-cell">
+            <div class="bench-k">情绪 / 干货打分误差 (MAE)</div>
+            <div class="bench-v num">0.29 / 0.47</div>
+            <div class="bench-sub num">基线 0.62 / 0.68</div>
+          </div>
+        </div>
+        <p style="margin-top:6px;"><b>线上架构说明</b>：公测期务实采用 <code>DeepSeek API + 前缀缓存 + CloudBase PostgreSQL 共享缓存</code>（零固定 GPU 成本、同题 0.3s 复用）；后端已支持单环境变量零代码热切至自训 8B 模型，用于百万级全量或平台内网私有化部署。</p>
+      </div>
+      <div class="method-sec">
+        <h4>3. 客观局限性（透明披露）</h4>
+        <ul>
+          <li>知乎开放平台 <code>question_answers</code> 分页接口目前返回回答摘要而不含评论区，因此「评论区互证」完整覆盖预置 2,228 条与搜索命中的前 10 条富信息回答，其余分页回答会如实标记「暂无评论」。</li>
+          <li>开放归因型问题的「核心流派」由单条原子论点自动聚类生成，受原回答表述颗粒度影响，随时可在右上角切回「倾向分布」对照查看。</li>
+        </ul>
+      </div>
+    </div>
+  </div>
 
   <!-- 顶部细进度条 -->
   <div class="top-progress" id="topProgress"></div>
@@ -3226,27 +3367,42 @@
       document.getElementById("topicTrigger").setAttribute("aria-expanded", String(open));
     }
 
+    function openLiveSearchFocus() {
+      setPopoverOpen(true);
+      const inp = document.getElementById("liveUrlInput");
+      if (inp) {
+        setTimeout(() => { inp.focus(); inp.select(); }, 40);
+      }
+    }
+
     function renderSharedQuickStrip() {
       const strip = document.getElementById("sharedQuickStrip");
       if (!strip) return;
-      if (!sharedTopicsMeta.length) {
-        strip.classList.remove("show");
-        strip.innerHTML = "";
-        return;
-      }
       const top = sharedTopicsMeta.slice(0, 5);
       strip.classList.add("show");
       strip.innerHTML = `
-        <span class="shared-q-label">
-          <svg class="ic" viewBox="0 0 24 24" style="width:13px;height:13px;color:var(--emerald);"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-          <span>其他人刚搜过（秒开）</span>
-        </span>
-        ${top.map(s => `
-          <button type="button" class="shared-q-chip ${currentDomain === s.domain ? 'active' : ''}" data-shared-dom="${esc(s.domain)}" title="${esc(s.title)}（${s.count} 条 · ${esc(s.time_ago || '近期')}）">
-            <span class="sq-t">${esc(s.title)}</span>
-            <span class="sq-c num">${s.count}条</span>
-          </button>
-        `).join("")}`;
+        <button type="button" class="shared-search-cta" id="quickSearchTriggerBtn">
+          <svg class="ic" viewBox="0 0 24 24" style="width:13px;height:13px;"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <span>搜任意知乎问题</span>
+        </button>
+        ${top.length ? `
+          <span class="shared-q-label">
+            <span>其他人刚搜过</span>
+          </span>
+          ${top.map(s => `
+            <button type="button" class="shared-q-chip ${currentDomain === s.domain ? 'active' : ''}" data-shared-dom="${esc(s.domain)}" title="${esc(s.title)}（${s.count} 条 · ${esc(s.time_ago || '近期')}）">
+              <span class="sq-t">${esc(s.title)}</span>
+              <span class="sq-c num">${s.count}条</span>
+            </button>
+          `).join("")}
+        ` : ""}`;
+      const qBtn = document.getElementById("quickSearchTriggerBtn");
+      if (qBtn) {
+        qBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          openLiveSearchFocus();
+        });
+      }
       strip.querySelectorAll(".shared-q-chip").forEach(b => {
         b.addEventListener("click", () => {
           const dom = b.getAttribute("data-shared-dom");
@@ -3476,7 +3632,7 @@
               onSelectTopic(it.cached_domain);
               showToast(`命中社区共享缓存 · ${it.cached_count} 条秒开（0 费用）`);
             } else {
-              submitLiveUrl(it.target, { limit: it.kind === "question" ? 500 : 30 });
+              submitLiveUrl(it.target, { limit: it.kind === "question" ? 500 : 30, knownTitle: it.title || "" });
             }
           });
         });
@@ -3524,6 +3680,7 @@
             force_refresh: !!opts.forceRefresh,
             continue_from_cache: !!opts.continueFromCache,
             hide_pure_emotion: hidePe,
+            known_title: opts.knownTitle || "",
           }),
         });
         startRes = await r.json();
@@ -3662,19 +3819,19 @@
       const digBtn = document.getElementById("btnDigMore");
       if (digBtn) {
         digBtn.addEventListener("click", () => {
-          submitLiveUrl(liveMeta.question_url || liveMeta.qid, { limit: 500, continueFromCache: true });
+          submitLiveUrl(liveMeta.question_url || liveMeta.qid, { limit: 500, continueFromCache: true, knownTitle: liveMeta.title || "" });
         });
       }
       const refBtn = document.getElementById("btnRefreshLive");
       if (refBtn) {
         refBtn.addEventListener("click", () => {
-          submitLiveUrl(liveMeta.question_url || liveMeta.title, { limit: liveMeta.qid ? 500 : 30, forceRefresh: true });
+          submitLiveUrl(liveMeta.question_url || liveMeta.title, { limit: liveMeta.qid ? 500 : 30, forceRefresh: true, knownTitle: liveMeta.title || "" });
         });
       }
       bar.querySelectorAll("[data-drill-url]").forEach(b => {
         b.addEventListener("click", () => {
           const u = b.getAttribute("data-drill-url");
-          if (u) submitLiveUrl(u, { limit: 500 });
+          if (u) submitLiveUrl(u, { limit: 500, knownTitle: b.getAttribute("data-drill-title") || "" });
         });
       });
     }
@@ -5315,6 +5472,22 @@
         showToast("链接已就绪，可直接复制浏览器地址栏分享");
       }
     });
+
+    function setMethodModal(open) {
+      const m = document.getElementById("methodMask");
+      if (!m) return;
+      m.classList.toggle("open", open);
+      m.setAttribute("aria-hidden", String(!open));
+    }
+    const openMBtn = document.getElementById("openMethodBtn");
+    const closeMBtn = document.getElementById("closeMethodBtn");
+    const lblPill = document.getElementById("labelSourcePill");
+    const mMask = document.getElementById("methodMask");
+    if (openMBtn) openMBtn.addEventListener("click", () => setMethodModal(true));
+    if (lblPill) lblPill.addEventListener("click", () => setMethodModal(true));
+    if (closeMBtn) closeMBtn.addEventListener("click", () => setMethodModal(false));
+    if (mMask) mMask.addEventListener("click", (e) => { if (e.target === mMask) setMethodModal(false); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") setMethodModal(false); });
 
     init();
   </script>

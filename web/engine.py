@@ -1242,8 +1242,13 @@ def analyze_data(
     good_cnt = sum(1 for a in comment_alerts if a["credibility"] == "增强可信")
     overall_b = to_bar("全量回答总对抗", overall_bar)
 
-    # 聚合 Top 5 核心归因/讨论流派（供开放归因型问题自动切换主舞台，零额外大模型消耗）
-    specific_claims = [g for g in merged_claims if g.get("aspect") not in ("", "核心观点", "其他")]
+    # 聚合 Top 5 核心归因/讨论流派（过滤「问题回应/核心观点」等空洞泛词，零额外大模型消耗）
+    _hollow_aspects = {
+        "", "核心观点", "其他", "问题回应", "总体评价", "综合观点", "整体观点",
+        "个人观点", "立场判断", "现象描述", "基本看法", "回复", "回应", "结论",
+        "总结", "总体看法", "综合评价", "核心结论", "一般看法", "直接回应",
+    }
+    specific_claims = [g for g in merged_claims if (g.get("aspect") or "").strip() not in _hollow_aspects]
     src_claims = specific_claims[:5] if len(specific_claims) >= 3 else merged_claims[:5]
     aspect_total_mentions = sum(max(1, int(g.get("count") or len(g.get("claims") or []))) for g in src_claims)
     aspect_spectrum: list[dict[str, Any]] = []
@@ -2516,7 +2521,7 @@ GENERIC_LLM_SYSTEM_PROMPT = """你是 ZhihuLens「知乎回答者 × 观点 × �
    - 有精选评论时：comment_signal 仅限 同经历交叉印证 | 补充盲区/指出缺点 | 质疑打脸/明显反驳 | 正反争议分化 | 常规互动/无实质增量 | 暂无评论；vote_comment_ratio_hint 仅限 高赞认同型 | 高评争议型 | 低互动冷门 | 常规互动；credibility_adjustment 仅限 增强可信 | 保持中性 | 提示核查/降权。
 5. 短词分面与精炼输出：
    - topic_facets 每项为 {"axis":"2-6字维度名","value":"2-8字可聚合短词"}（最多3项，严禁写长句）。
-   - atomic_claims 为 1-4 条 {"aspect":"2-6字切面","claim":"极简独立论点","polarity":"正面|中性/条件|负面"}。
+   - atomic_claims 为 1-4 条 {"aspect":"2-6字具体议题切面","claim":"极简独立论点","polarity":"正面|中性/条件|负面"}（aspect 必须具体，如「续航成本」「技术边界」「政策命名」，严禁写「问题回应」「核心观点」「总体评价」等空泛词）。
    - one_line_summary 为 25-55 字客观核心结论；conditions 提炼 0-3 条简短成立前提；persona_label 用一句极简短语概括“这是谁”。
 
 【必须严格遵守的 Evidence-First 输出 JSON 结构示例】
@@ -2727,6 +2732,44 @@ def _extract_related_questions(s_items: list[dict]) -> list[dict]:
     return out
 
 
+def _infer_title_from_summaries_llm(summaries: list[str], qid: str) -> str:
+    """当用户直接粘贴冷门问题链接且知乎搜索未返回标题时，根据前几条回答摘要反推中文问题标题。"""
+    llm_key = os.environ.get("LLM_API_KEY", "").strip()
+    llm_base = os.environ.get("LLM_BASE_URL", "").strip()
+    llm_model = os.environ.get("LLM_MODEL", "").strip()
+    if not (llm_key and llm_base and llm_model and summaries):
+        return ""
+    snippet = "\n".join(f"{i+1}. {s[:180]}" for i, s in enumerate(summaries[:5]))
+    body = {
+        "model": llm_model,
+        "temperature": 0.0,
+        "max_tokens": 60,
+        "messages": [
+            {
+                "role": "system",
+                "content": "根据给出的几条知乎回答摘要，提炼出最贴合的原知乎问题标题（10-28字，以问号结尾，不要加引号或多余说明）。",
+            },
+            {"role": "user", "content": snippet},
+        ],
+    }
+    try:
+        req = urllib.request.Request(
+            llm_base.rstrip("/") + "/chat/completions",
+            data=json.dumps(body).encode("utf-8"),
+            headers={"Content-Type": "application/json", "Authorization": f"Bearer {llm_key}"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        out = re.sub(r"<think>.*?</think>", "", data["choices"][0]["message"]["content"], flags=re.S).strip()
+        out = out.splitlines()[0].strip().strip("「」《》\"'“”")
+        if 6 <= len(out) <= 45:
+            return out
+    except Exception:
+        pass
+    return ""
+
+
 def _fetch_live_raw_records(
     url_or_query: str,
     limit: int = 100,
@@ -2762,10 +2805,14 @@ def _fetch_live_raw_records(
             raise RuntimeError("未从知乎接口获取到该问题下的有效回答摘要，请确认问题链接是否正确。")
 
         search_enriched: dict[str, dict] = {}
-        inferred_title = known_title or ""
+        inferred_title = re.sub(r"\s*[-–—]\s*知乎\s*$", "", (known_title or "")).strip()
+        if inferred_title.startswith("知乎问题 #"):
+            inferred_title = ""
         if start_offset == 0 and qa_items:
-            first_snip = _clean_zhihu_text(qa_items[0].get("Summary") or "")[:24]
-            for q_try in [qid, first_snip]:
+            token_set = {str(x.get("ContentToken") or "") for x in qa_items}
+            snips = [_clean_zhihu_text(x.get("Summary") or "")[:28] for x in qa_items[:3]]
+            q_tries = [qid] + [s for s in snips if len(s) >= 8]
+            for q_try in q_tries:
                 if not q_try:
                     continue
                 s_items = _fetch_zhihu_search_official(q_try, count=10)
@@ -2773,13 +2820,18 @@ def _fetch_live_raw_records(
                     u = str(it.get("Url") or "")
                     t = _clean_zhihu_text(it.get("Title") or "")
                     cid = str(it.get("ContentID") or "")
-                    if f"/question/{qid}" in u or cid in {str(x.get("ContentToken") or "") for x in qa_items}:
+                    if f"/question/{qid}" in u or (cid and cid in token_set):
                         if t and not inferred_title:
                             inferred_title = t
                         if cid:
                             search_enriched[cid] = it
-                if inferred_title:
+                if inferred_title and search_enriched:
                     break
+            if not inferred_title:
+                inferred_title = _infer_title_from_summaries_llm(
+                    [_clean_zhihu_text(x.get("Summary") or "") for x in qa_items[:5] if x.get("Summary")],
+                    qid,
+                )
         search_enriched_cnt = len(search_enriched)
         clean_title = re.sub(r"\s*[-–—]\s*知乎\s*$", "", inferred_title).strip() if inferred_title else f"知乎问题 #{qid}"
         short_dom_title = clean_title[:12] + ("…" if len(clean_title) > 12 else "")
@@ -2973,6 +3025,7 @@ def start_live_job(
     continue_from_cache: bool = False,
     hide_pure_emotion: bool = True,
     session_id: str = "",
+    known_title: str = "",
 ) -> dict:
     """
     异步全量透视任务入口（免疫 CloudBase 60 秒网关超时 + 共享持久化缓存秒开）：
@@ -2980,6 +3033,7 @@ def start_live_job(
     - 否则启动后台线程并发翻页+打标，前端通过 /api/live_job/<job_id> 短轮询渐进渲染。
     """
     raw_in = (url_or_query or "").strip()
+    passed_title = re.sub(r"\s*[-–—]\s*知乎\s*$", "", (known_title or "")).strip()
     if len(raw_in) < 2:
         raise ValueError("请输入知乎问题链接（如 https://www.zhihu.com/question/397751632）或任意搜索关键词。")
     limit = min(max(int(limit or 500), 10), 1000)
@@ -2988,6 +3042,9 @@ def start_live_job(
     # 1) 优先查持久化缓存（零 API 费、零知乎额度、毫秒级秒开）
     cached_rec = cache_store.get_by_key(cache_key)
     if cached_rec and cached_rec.get("rows") and not force_refresh and not continue_from_cache:
+        # 若旧缓存误存了「知乎问题 #数字」，且本次带了真实标题，顺手自动修复
+        if passed_title and str(cached_rec.get("title") or "").startswith("知乎问题 #"):
+            cached_rec["title"] = passed_title
         dom = _hydrate_from_cached_record(cached_rec, bump_view=True)
         if dom:
             snap = analyze_data(domain=dom, hide_pure_emotion=hide_pure_emotion, session_id=session_id)
@@ -2996,7 +3053,7 @@ def start_live_job(
                 "cache_hit": True,
                 "cache_key": cache_key,
                 "domain": dom,
-                "title": cached_rec.get("title") or raw_in,
+                "title": cached_rec.get("title") or passed_title or raw_in,
                 "qid": cached_rec.get("qid") or qid,
                 "question_url": cached_rec.get("question_url") or "",
                 "count": len(cached_rec["rows"]),
@@ -3024,7 +3081,7 @@ def start_live_job(
                 "cache_hit": False,
                 "cache_key": cache_key,
                 "domain": j.get("domain", ""),
-                "title": j.get("title", raw_in),
+                "title": j.get("title", passed_title or raw_in),
                 "done": j.get("done", 0),
                 "total": j.get("total", 0),
                 "message": j.get("message", "任务正在进行中…"),
@@ -3037,7 +3094,7 @@ def start_live_job(
             "status": "fetching",
             "message": "正在连接知乎开放平台分页拉取回答…",
             "domain": (cached_rec or {}).get("domain", ""),
-            "title": (cached_rec or {}).get("title") or raw_in,
+            "title": passed_title or (cached_rec or {}).get("title") or raw_in,
             "qid": qid,
             "question_url": f"https://www.zhihu.com/question/{qid}" if qid else "",
             "done": len((cached_rec or {}).get("rows") or []) if continue_from_cache else 0,
@@ -3059,18 +3116,19 @@ def start_live_job(
         try:
             existing_rows: list[dict] = []
             start_offset = 0
-            known_title = ""
+            worker_title = passed_title
             if continue_from_cache and cached_rec and cached_rec.get("rows"):
                 existing_rows = list(cached_rec["rows"])
                 start_offset = int(cached_rec.get("next_offset") or 0)
-                known_title = str(cached_rec.get("title") or "")
+                if not worker_title:
+                    worker_title = str(cached_rec.get("title") or "")
                 if cached_rec.get("is_complete") or start_offset <= 0:
                     dom = _hydrate_from_cached_record(cached_rec, bump_view=False) or cached_rec["domain"]
                     with _LIVE_LOCK:
                         job.update({
                             "status": "done",
                             "domain": dom,
-                            "title": cached_rec.get("title") or raw_in,
+                            "title": worker_title or cached_rec.get("title") or raw_in,
                             "done": len(existing_rows),
                             "total": len(existing_rows),
                             "pct": 100,
@@ -3085,7 +3143,7 @@ def start_live_job(
                 raw_in,
                 limit=limit,
                 start_offset=start_offset,
-                known_title=known_title,
+                known_title=worker_title,
             )
             domain_name = (cached_rec["domain"] if (continue_from_cache and cached_rec and cached_rec.get("domain")) else fetched["domain_name"])
             clean_title = fetched["clean_title"]

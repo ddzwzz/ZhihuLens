@@ -181,6 +181,7 @@ class LiveJobRequest(BaseModel):
     force_refresh: bool = False
     continue_from_cache: bool = False
     hide_pure_emotion: bool = True
+    known_title: str = ""
 
 
 @app.get("/api/shared_topics")
@@ -214,6 +215,7 @@ def api_start_live_job(req: LiveJobRequest, request: Request):
             continue_from_cache=req.continue_from_cache,
             hide_pure_emotion=req.hide_pure_emotion,
             session_id=request.cookies.get(SID_COOKIE, ""),
+            known_title=req.known_title,
         )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))

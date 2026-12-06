@@ -218,6 +218,7 @@ class Handler(BaseHTTPRequestHandler):
                     continue_from_cache=bool(payload.get("continue_from_cache", False)),
                     hide_pure_emotion=bool(payload.get("hide_pure_emotion", True)),
                     session_id=sid,
+                    known_title=str(payload.get("known_title", "")),
                 )
                 self._send_json(res)
             except ValueError as e:
