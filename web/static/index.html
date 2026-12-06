@@ -3103,7 +3103,7 @@
         <div class="kpi-cell">
           <span class="kpi-icon emerald"><svg class="ic" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></span>
           <div class="kpi-body">
-            <div class="kpi-label">高干货深度视角 (≥4分)</div>
+            <div class="kpi-label" id="kpiDeepLabel">高干货深度视角 (≥4分)</div>
             <div class="kpi-val num" id="kpiDeep">--</div>
           </div>
         </div>
@@ -4105,7 +4105,11 @@
         || domainsMeta.some(d => d.name === urlTopic)
         || sharedTopicsMeta.some(s => s.domain === urlTopic)
       );
-      currentDomain = valid ? urlTopic : (domainsMeta.length ? domainsMeta[0].name : "全部");
+      const flagship = domainsMeta.find(d => d.name === "超级单题·AI淘汰程序员")
+        || domainsMeta.find(d => d.name && d.name.includes("AI淘汰程序员"));
+      currentDomain = valid
+        ? urlTopic
+        : (flagship ? flagship.name : (domainsMeta.length ? domainsMeta[0].name : "全部"));
       updateTopicTrigger();
       renderTopicPopover();
       analyze();
@@ -4199,7 +4203,16 @@
         ? `${statsN}<small>条 · 阅读 ${readN} 条</small>`
         : `${statsN}<small>/ ${kpi.total_in_scope ?? statsN} 条</small>`;
       document.getElementById("kpiShort").innerHTML = `${kpi.short_pct ?? 0}%<small>${kpi.short_count ?? 0} 条</small>`;
-      document.getElementById("kpiDeep").innerHTML = `${kpi.high_density_count ?? 0}<small>条</small>`;
+      const deepCnt = kpi.high_density_count ?? 0;
+      const aspArr = (data.confrontation && data.confrontation.aspect_spectrum) || [];
+      const deepLblEl = document.getElementById("kpiDeepLabel");
+      if (deepCnt === 0 && aspArr.length > 0) {
+        if (deepLblEl) deepLblEl.textContent = "自动聚类核心流派";
+        document.getElementById("kpiDeep").innerHTML = `${aspArr.length}<small>大视角</small>`;
+      } else {
+        if (deepLblEl) deepLblEl.textContent = "高干货深度视角 (≥4分)";
+        document.getElementById("kpiDeep").innerHTML = `${deepCnt}<small>条</small>`;
+      }
       document.getElementById("kpiPureEmo").innerHTML = `${kpi.pure_emotion_pct ?? 0}%<small>${kpi.pure_emotion_count ?? 0} 条</small>`;
 
       // 折叠纯情绪信息内嵌进 KPI #4（释放首屏 56px 呼吸感）；顶部绿条仅在手动精细筛选时按需浮现
@@ -4300,6 +4313,7 @@
         divergence,
         td.core_focus ? `<span>高频切面：<b>${esc(strip(td.core_focus))}</b></span>` : "",
         hasCommentAlerts && td.comment_pulse ? `<span>评论区：<b>${esc(strip(td.comment_pulse))}</b></span>` : "",
+        ov.total < 30 ? `<span style="color:var(--ink-3);">样本提示：当前共 ${ov.total} 条公开回答，适合快速浏览观点方向；大样本（≥100 条）更具群体统计参考价值</span>` : "",
       ].filter(Boolean).join("");
 
       box.innerHTML = `<p class="digest-lead">${lead}</p>${facts ? `<div class="digest-facts num">${facts}</div>` : ""}`;
