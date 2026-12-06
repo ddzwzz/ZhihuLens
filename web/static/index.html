@@ -2940,6 +2940,85 @@
       .drawer-foot { padding: 11px 16px calc(11px + env(safe-area-inset-bottom, 0px)); }
       .toast { max-width: calc(100vw - 28px); text-align: center; font-size: 12px; padding: 8px 14px; }
     }
+
+    /* ========== 手机端精修 v2：紧凑顶栏 / KPI / 分面 / 回到顶部 ========== */
+    .to-top-fab { display: none; }
+    @media (max-width: 640px) {
+      /* 顶栏：品牌 + 操作同一行，登录按钮收为图标 */
+      .topbar-inner { padding: 8px 0 9px; gap: 8px; }
+      .brand-name { font-size: 15px; }
+      #topOAuthLabel { display: none; }
+      #topOAuthBtn { padding: 6px 8px; }
+      .top-actions { gap: 5px; }
+      .icon-btn { width: 30px; height: 30px; }
+      .topic-trigger { padding: 7px 11px; border-radius: 12px; }
+
+      /* 首屏标题区更紧凑 */
+      .hero-card { padding: 14px 13px; }
+      .hero-title { font-size: 18px; margin-top: 2px; }
+      .digest { padding: 11px 12px; }
+      .digest-lead { font-size: 14px; line-height: 1.7; }
+      .digest-facts { font-size: 11.5px; gap: 4px 10px; }
+
+      /* KPI：去图标、单行标签、数值与单位同行 */
+      .kpi-strip { gap: 6px; }
+      .kpi-cell { padding: 10px 11px; gap: 0; }
+      .kpi-icon { display: none; }
+      .kpi-label {
+        font-size: 10.5px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .kpi-val { font-size: 19px; line-height: 1.25; margin-top: 2px; }
+      .kpi-val small { display: inline; font-size: 10.5px; margin-left: 3px; margin-top: 0; }
+      .kpi-sub-hint { font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+      /* 光谱三栏：说明文字最多两行 */
+      .sp-sub {
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+
+      /* 动态分面：轴名置顶，标签横向流式排布（大幅缩短页面） */
+      .facets-card { padding: 14px 13px; border-radius: 16px; }
+      .facet-row { flex-direction: column; gap: 7px; padding: 10px 0; }
+      .facet-axis { min-width: 0; padding-top: 0; font-size: 11.5px; }
+      .facet-vals { gap: 6px; }
+      .f-tag { padding: 4px 10px; font-size: 11.5px; }
+
+      /* 核心观点卡与评论栏 */
+      .clash-point { font-size: 12.5px; }
+      .rail-card { padding: 11px 12px; }
+      .rail-body { font-size: 12px; }
+
+      /* 回到顶部浮动按钮 */
+      .to-top-fab {
+        position: fixed;
+        right: 14px;
+        bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+        width: 42px;
+        height: 42px;
+        border-radius: 50%;
+        border: 1px solid var(--zhihu-border);
+        background: rgba(255, 255, 255, 0.94);
+        color: var(--zhihu);
+        box-shadow: 0 8px 22px rgba(0, 48, 128, 0.18);
+        align-items: center;
+        justify-content: center;
+        z-index: 60;
+        opacity: 0;
+        pointer-events: none;
+        transform: translateY(8px);
+        transition: opacity 0.2s var(--ease), transform 0.2s var(--ease);
+        display: inline-flex;
+        cursor: pointer;
+      }
+      .to-top-fab.show { opacity: 1; pointer-events: auto; transform: translateY(0); }
+      [data-theme="dark"] .to-top-fab { background: rgba(15, 23, 42, 0.92); }
+    }
   </style>
 </head>
 <body>
@@ -4839,7 +4918,9 @@
         moreWrap.style.display = "none";
         return;
       }
-      const limit = showAllAspects ? Math.min(merged.length, 10) : 4;
+      const limit = showAllAspects
+        ? Math.min(merged.length, 10)
+        : (window.matchMedia && window.matchMedia("(max-width: 640px)").matches ? 3 : 4);
       wrap.innerHTML = merged.slice(0, limit).map(g => {
         const tot = Math.max(1, (g.pro || 0) + (g.mid || 0) + (g.con || 0));
         const mbg = buildSilkyGradient((g.pro || 0) / tot * 100, (g.mid || 0) / tot * 100, (g.con || 0) / tot * 100);
@@ -5318,6 +5399,24 @@
     const _oauthNudgeBtn = document.getElementById("oauthNudgeBtn");
     if (_oauthNudgeBtn) _oauthNudgeBtn.addEventListener("click", toggleOAuthCircle);
     const _oauthNudgeClose = document.getElementById("oauthNudgeClose");
+    {
+      const fab = document.createElement("button");
+      fab.type = "button";
+      fab.className = "to-top-fab";
+      fab.setAttribute("aria-label", "回到顶部");
+      fab.innerHTML = '<svg class="ic" viewBox="0 0 24 24" style="width:18px;height:18px;"><path d="m18 15-6-6-6 6"/></svg>';
+      fab.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
+      document.body.appendChild(fab);
+      let _fabTick = false;
+      window.addEventListener("scroll", () => {
+        if (_fabTick) return;
+        _fabTick = true;
+        requestAnimationFrame(() => {
+          fab.classList.toggle("show", window.scrollY > 900);
+          _fabTick = false;
+        });
+      }, { passive: true });
+    }
     if (_oauthNudgeClose) {
       _oauthNudgeClose.addEventListener("click", () => {
         sessionStorage.setItem("zhihulens_oauth_nudge_closed", "1");
