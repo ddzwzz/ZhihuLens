@@ -68,6 +68,7 @@ def api_oauth_login(request: Request):
 
 
 @app.get("/api/oauth/callback")
+@app.get("/auth/callback")
 def api_oauth_callback(
     request: Request,
     authorization_code: str = Query(default=""),

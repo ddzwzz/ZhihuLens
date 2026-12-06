@@ -2931,6 +2931,10 @@
           <svg class="ic" viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="7" y1="12" x2="17" y2="12"/><line x1="10" y1="18" x2="14" y2="18"/></svg>
           <span>精细筛选</span>
         </button>
+        <button type="button" class="btn" id="topOAuthBtn" title="使用知乎账号登录，开启我的关注圈视角对比" style="border-color:var(--zhihu-border);color:var(--zhihu);background:var(--zhihu-soft);">
+          <svg class="ic" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          <span id="topOAuthLabel">知乎登录</span>
+        </button>
         <button type="button" class="icon-btn" id="themeToggleBtn" title="切换浅色 / 护眼深色模式" aria-label="切换浅色或深色模式">
           <svg class="ic" id="themeIconMoon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
           <svg class="ic" id="themeIconSun" viewBox="0 0 24 24" style="display:none;"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
@@ -3954,17 +3958,37 @@
     function syncOAuthBtn() {
       const btn = document.getElementById("oauthCircleBtn");
       const lbl = document.getElementById("oauthCircleLabel");
-      if (!btn || !lbl) return;
-      if (oauthStatus.logged_in) {
-        btn.classList.add("active");
-        lbl.textContent = oauthStatus.mode === "oauth"
-          ? `已连知乎 · ${(oauthStatus.user && oauthStatus.user.name) || "我的关注圈"}`
-          : "关注圈对比中";
-        btn.title = oauthStatus.note || "点击退出关注圈对比";
-      } else {
-        btn.classList.remove("active");
-        lbl.textContent = oauthStatus.configured ? "知乎登录·看关注圈" : "关注圈对比";
-        btn.title = oauthStatus.note || "对比你关注的知乎答主与全站大盘的立场差异";
+      const topBtn = document.getElementById("topOAuthBtn");
+      const topLbl = document.getElementById("topOAuthLabel");
+      if (btn && lbl) {
+        if (oauthStatus.logged_in) {
+          btn.classList.add("active");
+          lbl.textContent = oauthStatus.mode === "oauth"
+            ? `已连知乎 · ${(oauthStatus.user && oauthStatus.user.name) || "我的关注圈"}`
+            : "关注圈对比中";
+          btn.title = oauthStatus.note || "点击退出关注圈对比";
+        } else {
+          btn.classList.remove("active");
+          lbl.textContent = oauthStatus.configured ? "知乎登录·看关注圈" : "关注圈对比";
+          btn.title = oauthStatus.note || "对比你关注的知乎答主与全站大盘的立场差异";
+        }
+      }
+      if (topBtn && topLbl) {
+        if (oauthStatus.logged_in) {
+          const uname = (oauthStatus.user && oauthStatus.user.name) || "已登录";
+          const shortName = uname.length > 7 ? uname.slice(0, 7) + "…" : uname;
+          topLbl.textContent = oauthStatus.mode === "oauth" ? `${shortName} · 退出` : "预览态 · 退出";
+          topBtn.style.background = "var(--zhihu)";
+          topBtn.style.color = "#fff";
+          topBtn.style.borderColor = "var(--zhihu)";
+          topBtn.title = oauthStatus.note || "点击退出登录";
+        } else {
+          topLbl.textContent = oauthStatus.configured ? "知乎登录" : "关注圈预览";
+          topBtn.style.background = "var(--zhihu-soft)";
+          topBtn.style.color = "var(--zhihu)";
+          topBtn.style.borderColor = "var(--zhihu-border)";
+          topBtn.title = oauthStatus.configured ? "使用知乎账号授权登录" : "开启关注圈预览态";
+        }
       }
     }
 
@@ -5205,6 +5229,8 @@
       analyze();
     }
     document.getElementById("oauthCircleBtn").addEventListener("click", toggleOAuthCircle);
+    const _topOAuthBtn = document.getElementById("topOAuthBtn");
+    if (_topOAuthBtn) _topOAuthBtn.addEventListener("click", toggleOAuthCircle);
 
     /* ========== 我的立场匹配 / 条件导航器 ========== */
     function renderCondNav(condGroups) {

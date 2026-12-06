@@ -1543,6 +1543,9 @@ def oauth_is_configured() -> bool:
 
 def oauth_get_status(session_id: str = "") -> dict:
     sess = _OAUTH_SESSIONS.get(session_id) if session_id else None
+    if sess and sess.get("expires_at") and time.time() >= float(sess["expires_at"]):
+        _OAUTH_SESSIONS.pop(session_id, None)
+        sess = None
     configured = oauth_is_configured()
     if not sess:
         return {
@@ -1664,24 +1667,58 @@ def oauth_handle_callback(code: str, state: str, default_redirect_uri: str) -> t
     access_token = (
         token_payload.get("access_token")
         or (token_payload.get("data") or {}).get("access_token")
+        or (token_payload.get("Data") or {}).get("access_token")
         or ""
     ).strip()
     if not access_token:
-        raise RuntimeError(f"换取 access_token 失败：{token_payload.get('message') or token_payload.get('error') or '未知响应'}")
+        raise RuntimeError(
+            f"换取 access_token 失败：{token_payload.get('message') or token_payload.get('Message') or token_payload.get('error') or '未知响应'}"
+        )
+    raw_exp = (
+        token_payload.get("expires_in")
+        or (token_payload.get("data") or {}).get("expires_in")
+        or (token_payload.get("Data") or {}).get("expires_in")
+    )
+    try:
+        expires_at = time.time() + float(raw_exp) if raw_exp is not None else None
+    except Exception:
+        expires_at = None
 
     user_info = {"name": "知乎登录用户", "headline": "", "avatar_url": ""}
     try:
+        access_secret = os.environ.get("ZHIHU_ACCESS_SECRET", "").strip()
+        u_headers = {
+            "X-OAuth-Token": access_token,
+            "X-Request-Timestamp": str(int(time.time())),
+            "Content-Type": "application/json",
+        }
+        if access_secret:
+            u_headers["Authorization"] = f"Bearer {access_secret}"
+        else:
+            u_headers["Authorization"] = f"Bearer {access_token}"
         u_req = urllib.request.Request(
             "https://openapi.zhihu.com/user",
-            headers={"Authorization": f"Bearer {access_token}"},
+            headers=u_headers,
             method="GET",
         )
         with urllib.request.urlopen(u_req, timeout=15) as u_resp:
             u_payload = json.loads(u_resp.read().decode("utf-8"))
-        u_data = u_payload.get("data") if isinstance(u_payload.get("data"), dict) else u_payload
-        user_info["name"] = (u_data.get("name") or u_data.get("fullname") or "知乎登录用户").strip()
-        user_info["headline"] = (u_data.get("headline") or "").strip()
-        user_info["avatar_url"] = (u_data.get("avatar_url") or u_data.get("avatar") or "").strip()
+        u_data = (
+            u_payload.get("data")
+            if isinstance(u_payload.get("data"), dict)
+            else u_payload.get("Data")
+            if isinstance(u_payload.get("Data"), dict)
+            else u_payload.get("user")
+            if isinstance(u_payload.get("user"), dict)
+            else u_payload
+        )
+        user_info["name"] = (
+            u_data.get("name") or u_data.get("Fullname") or u_data.get("fullname") or "知乎登录用户"
+        ).strip()
+        user_info["headline"] = (u_data.get("headline") or u_data.get("Headline") or "").strip()
+        user_info["avatar_url"] = (
+            u_data.get("avatar_url") or u_data.get("AvatarUrl") or u_data.get("avatar") or ""
+        ).strip()
     except Exception:
         pass
 
@@ -1690,11 +1727,12 @@ def oauth_handle_callback(code: str, state: str, default_redirect_uri: str) -> t
     _OAUTH_SESSIONS[sid] = {
         "mode": "oauth",
         "access_token": access_token,  # 严格仅存于服务端内存，永不下发浏览器
+        "expires_at": expires_at,
         "user": user_info,
         "followees": followees,
         "followee_names": {f["name"].lower() for f in followees},
         "created_at": time.time(),
-        "note": f"已通过知乎 OAuth 实时同步你关注的 {len(followees)} 位答主",
+        "note": f"已通过知乎 OAuth 登录（同步关注 {len(followees)} 位答主）",
     }
     return sid, oauth_get_status(sid)
 
