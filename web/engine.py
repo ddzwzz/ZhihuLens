@@ -1242,13 +1242,26 @@ def analyze_data(
     good_cnt = sum(1 for a in comment_alerts if a["credibility"] == "增强可信")
     overall_b = to_bar("全量回答总对抗", overall_bar)
 
-    # 聚合 Top 5 核心归因/讨论流派（过滤「问题回应/核心观点」等空洞泛词，零额外大模型消耗）
+    # 聚合 Top 5 核心归因/讨论流派（过滤「问题回应/核心观点/资产选择」等空洞元词，零额外大模型消耗）
     _hollow_aspects = {
         "", "核心观点", "其他", "问题回应", "总体评价", "综合观点", "整体观点",
         "个人观点", "立场判断", "现象描述", "基本看法", "回复", "回应", "结论",
         "总结", "总体看法", "综合评价", "核心结论", "一般看法", "直接回应",
+        "论证依据", "推荐理由", "选择逻辑", "评判标准", "评价标准", "分类标准",
+        "选购建议", "投资建议", "决策建议", "资产定义", "资产选择", "资产标的",
+        "资产类别", "资产类型", "标的推荐", "选项分析", "选择标准",
     }
-    specific_claims = [g for g in merged_claims if (g.get("aspect") or "").strip() not in _hollow_aspects]
+    _meta_suffixes = ("定义", "选择", "标的", "类别", "类型", "依据", "理由", "标准", "回应", "评价", "观点")
+
+    def _is_hollow_aspect(name: str) -> bool:
+        s = (name or "").strip()
+        if not s or s in _hollow_aspects:
+            return True
+        if len(s) <= 5 and s.endswith(_meta_suffixes):
+            return True
+        return False
+
+    specific_claims = [g for g in merged_claims if not _is_hollow_aspect(g.get("aspect") or "")]
     src_claims = specific_claims[:5] if len(specific_claims) >= 3 else merged_claims[:5]
     aspect_total_mentions = sum(max(1, int(g.get("count") or len(g.get("claims") or []))) for g in src_claims)
     aspect_spectrum: list[dict[str, Any]] = []
@@ -1277,20 +1290,88 @@ def analyze_data(
         live_meta = dict(_LIVE_META.get(domain, {})) if domain in _LIVE_META else None
 
     title_for_mode = (live_meta or {}).get("title") or stance_spec.get("target") or domain
+    recommend_cues = ("什么是", "选什么", "买什么", "推荐", "有哪些", "哪款", "哪个好", "最值得", "必去", "什么最", "怎么选")
     open_cues = ("为什么", "为何", "如何看待", "怎么评价", "怎样看待", "怎么看", "有哪些", "如何破局", "怎么破局", "什么体验", "是怎样的")
+    has_recommend_cue = any(cue in title_for_mode for cue in recommend_cues)
     has_open_cue = any(cue in title_for_mode for cue in open_cues)
+
+    # 针对「选什么 / 推荐哪些 / 什么是 X」类问题，零成本聚合高频具体提名选项排行
+    _opt_noise_vals = {
+        "", "其他", "未知", "无", "暂无", "身份不明", "无背景泛谈", "客观陈述", "纯情绪宣泄",
+        "明确支持", "有条件支持", "中立权衡", "有条件反对", "明确反对", "低信息密度",
+        "高原创亲历", "常规个人观点", "普通经验分享", "一线亲历者", "行业从业者", "旁观者",
+        "自媒体", "专业人士", "潜在决策者", "短评", "长文", "中性", "正面", "负面",
+        "主观判断", "类比推理", "个人经历", "资产配置", "长期趋势", "宏观经济",
+    }
+    _opt_noise_axes = {"高频人群特征", "人群特征", "情绪倾向", "信息密度", "回答长度", "参与角色", "立场"}
+    opt_sids: dict[str, set[str]] = defaultdict(set)
+    opt_quote: dict[str, str] = {}
+    for r in stats_rows:
+        sid = str(r.get("sample_id") or "")
+        ap = r["tags"].get("author_profile") or {}
+        ca = r["tags"].get("content_analysis") or {}
+        summary_txt = (ca.get("one_line_summary") or "").strip()
+        # 1) 优先从 topic_facets 提取具体被提名选项（排除人群/态度通用轴与噪声词）
+        for tf in (ap.get("topic_facets") or []):
+            if not isinstance(tf, dict):
+                continue
+            axis = str(tf.get("axis") or "").strip()
+            val = str(tf.get("value") or "").strip()
+            if not val or len(val) < 2 or len(val) > 12:
+                continue
+            if axis in _opt_noise_axes or val in _opt_noise_vals or _is_hollow_aspect(val):
+                continue
+            opt_sids[val].add(sid)
+            if val not in opt_quote and summary_txt:
+                opt_quote[val] = summary_txt[:66]
+        # 2) 补充非空泛元词的 atomic_claims.aspect
+        for cl in (ca.get("atomic_claims") or []):
+            if not isinstance(cl, dict):
+                continue
+            asp = str(cl.get("aspect") or "").strip()
+            if not asp or len(asp) < 2 or len(asp) > 10 or asp in _opt_noise_vals or _is_hollow_aspect(asp):
+                continue
+            opt_sids[asp].add(sid)
+            if asp not in opt_quote:
+                c_txt = (cl.get("claim") or summary_txt or "").strip()
+                if c_txt:
+                    opt_quote[asp] = c_txt[:66]
+
+    ranked_opts = sorted(
+        [(k, len(v)) for k, v in opt_sids.items() if len(v) >= 2],
+        key=lambda x: (-x[1], x[0]),
+    )[:6]
+    opt_max_cnt = ranked_opts[0][1] if ranked_opts else 1
+    opt_sum_cnt = sum(c for _, c in ranked_opts) or 1
+    option_ranking: list[dict[str, Any]] = [
+        {
+            "option": opt,
+            "count": cnt,
+            "share_pct": round(cnt / opt_sum_cnt * 100, 1),
+            "bar_pct": round(cnt / opt_max_cnt * 100, 1),
+            "sample_claim": opt_quote.get(opt, ""),
+            "color_idx": i,
+        }
+        for i, (opt, cnt) in enumerate(ranked_opts)
+    ]
+
     is_mid_dominant = (
         overall_b["mid_pct"] >= 65.0
         or (overall_b["mid_pct"] >= 55.0 and min(overall_b["pro_pct"], overall_b["con_pct"]) < 8.0)
     )
     if stance_spec.get("mode_hint") == "compare":
         question_mode = "compare"
+    elif has_recommend_cue and len(option_ranking) >= 3:
+        question_mode = "recommend"
     elif ((has_open_cue and overall_b["mid_pct"] >= 45.0) or is_mid_dominant) and len(aspect_spectrum) >= 3:
         question_mode = "open_explore"
     else:
         question_mode = "debate"
 
-    if question_mode == "open_explore" and aspect_spectrum:
+    if question_mode == "recommend" and option_ranking:
+        top3_str = "、".join(f"「{x['option']}」({x['count']}次)" for x in option_ranking[:3])
+        digest_headline = f"围绕「{stance_spec['target']}」共统计 {len(stats_rows)} 条回答，高频被提名的具体选项依次为 {top3_str} 等 {len(option_ranking)} 项"
+    elif question_mode == "open_explore" and aspect_spectrum:
         top2_str = "、".join(f"「{x['aspect']}」({x['share_pct']}%)" for x in aspect_spectrum[:2])
         digest_headline = f"围绕「{stance_spec['target']}」共统计 {len(stats_rows)} 条开放讨论，核心聚焦在 {top2_str} 等 {len(aspect_spectrum)} 大视角流派"
     else:
@@ -1327,6 +1408,7 @@ def analyze_data(
             "stance_spec": stance_spec,
             "question_mode": question_mode,
             "aspect_spectrum": aspect_spectrum,
+            "option_ranking": option_ranking,
             "overall": overall_b,
             "vote_weighted": vote_weighted,
             "following_circle": following_circle,
@@ -2559,7 +2641,7 @@ GENERIC_LLM_SYSTEM_PROMPT = """你是 ZhihuLens「知乎回答者 × 观点 × �
    - 有精选评论时：comment_signal 仅限 同经历交叉印证 | 补充盲区/指出缺点 | 质疑打脸/明显反驳 | 正反争议分化 | 常规互动/无实质增量 | 暂无评论；vote_comment_ratio_hint 仅限 高赞认同型 | 高评争议型 | 低互动冷门 | 常规互动；credibility_adjustment 仅限 增强可信 | 保持中性 | 提示核查/降权。
 5. 短词分面与精炼输出：
    - topic_facets 每项为 {"axis":"2-6字维度名","value":"2-8字可聚合短词"}（最多3项，严禁写长句）。
-   - atomic_claims 为 1-4 条 {"aspect":"2-6字具体议题切面","claim":"极简独立论点","polarity":"正面|中性/条件|负面"}（aspect 必须具体，如「续航成本」「技术边界」「政策命名」，严禁写「问题回应」「核心观点」「总体评价」等空泛词）。
+   - atomic_claims 为 1-4 条 {"aspect":"2-6字具体议题切面或具体选项","claim":"极简独立论点","polarity":"正面|中性/条件|负面"}（aspect 必须具体；若问题属于「什么是/选什么/推荐哪些/买什么」类选择或列举问题，aspect 与 topic_facets.value 必须直接填答主具体提名的对象/品类/选项名如「黄金」「美股指数」「核心房产」「潮汕火锅」，严禁填「资产定义」「资产选择」「资产标的」「资产类别」「论证依据」「问题回应」「核心观点」等空泛元词）。
    - one_line_summary 为 25-55 字客观核心结论；conditions 提炼 0-3 条简短成立前提；persona_label 用一句极简短语概括“这是谁”。
 
 【必须严格遵守的 Evidence-First 输出 JSON 结构示例】

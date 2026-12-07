@@ -673,48 +673,108 @@
     }
     .focus-clear:hover { text-decoration: underline; }
 
-    /* 4 列精密大盘指标带 */
+    /* 轻盈紧凑大盘统计摘要条（释放首屏空间，让主图谱直占视觉 C 位） */
     .kpi-strip {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       border: 1px solid var(--hairline);
-      border-radius: 14px;
+      border-radius: 12px;
       background: var(--surface-soft);
-      margin-bottom: 22px;
+      margin-bottom: 14px;
       overflow: hidden;
     }
     @media (max-width: 760px) { .kpi-strip { grid-template-columns: repeat(2, 1fr); } }
     .kpi-cell {
-      padding: 14px 16px;
+      padding: 8px 13px;
       border-right: 1px solid var(--hairline);
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 8px;
     }
     .kpi-cell:last-child { border-right: none; }
     @media (max-width: 760px) {
       .kpi-cell:nth-child(2) { border-right: none; }
       .kpi-cell:nth-child(1), .kpi-cell:nth-child(2) { border-bottom: 1px solid var(--hairline); }
     }
-    .kpi-icon {
-      width: 34px;
-      height: 34px;
-      border-radius: 10px;
+    .kpi-icon { display: none; }
+    .kpi-body { min-width: 0; }
+    .kpi-label { font-size: 11px; color: var(--muted); font-weight: 500; line-height: 1.25; margin-bottom: 1px; }
+    .kpi-val { font-size: 15.5px; font-weight: 700; color: var(--ink); letter-spacing: -0.015em; line-height: 1.2; }
+    .kpi-val small { font-size: 11px; font-weight: 500; color: var(--muted); margin-left: 4px; }
+    .kpi-val.c-blue { color: var(--zhihu); }
+    .kpi-val.c-rose { color: var(--rose); }
+
+    /* 推荐 / 选什么类问题：高频具体提名选项排行 */
+    .opt-rank-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .opt-rank-item {
+      width: 100%;
+      text-align: left;
+      padding: 10px 13px;
+      border-radius: 12px;
+      border: 1px solid var(--hairline);
+      background: var(--surface);
+      cursor: pointer;
+      transition: all 0.16s var(--ease);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .opt-rank-item:hover { border-color: var(--zhihu); box-shadow: var(--shadow-sm); transform: translateY(-1px); }
+    .opt-rank-item.active { border-color: var(--zhihu); background: var(--zhihu-soft); }
+    .opt-rank-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .opt-rank-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .opt-rank-num {
+      font-size: 11px;
+      font-weight: 800;
+      width: 22px;
+      height: 22px;
+      border-radius: 7px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      background: var(--zhihu-soft);
+      color: var(--zhihu);
       flex-shrink: 0;
     }
-    .kpi-icon.blue { background: var(--zhihu-soft); color: var(--zhihu); }
-    .kpi-icon.slate { background: #eef2f7; color: #475569; }
-    .kpi-icon.emerald { background: var(--emerald-soft); color: var(--emerald); }
-    .kpi-icon.rose { background: var(--rose-soft); color: var(--rose); }
-    .kpi-body { min-width: 0; }
-    .kpi-label { font-size: 11.5px; color: var(--muted); font-weight: 500; line-height: 1.3; margin-bottom: 3px; }
-    .kpi-val { font-size: 20px; font-weight: 700; color: var(--ink); letter-spacing: -0.02em; line-height: 1.15; }
-    .kpi-val small { font-size: 11.5px; font-weight: 500; color: var(--muted); margin-left: 4px; }
-    .kpi-val.c-blue { color: var(--zhihu); }
-    .kpi-val.c-rose { color: var(--rose); }
+    .opt-rank-num.top1 { background: var(--zhihu); color: #fff; }
+    .opt-rank-name { font-size: 14px; font-weight: 700; color: var(--ink); }
+    .opt-rank-stat { font-size: 12px; font-weight: 600; color: var(--zhihu); flex-shrink: 0; }
+    .opt-rank-bar-bg {
+      height: 7px;
+      border-radius: 999px;
+      background: #e9eff8;
+      overflow: hidden;
+    }
+    [data-theme="dark"] .opt-rank-bar-bg { background: #1e293b; }
+    .opt-rank-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #2563eb, #0066ff);
+    }
+    .opt-rank-quote {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.45;
+      display: -webkit-box;
+      -webkit-line-clamp: 1;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
 
     /* 下沉瓷白对抗光谱舞台 */
     .spectrum-stage {
@@ -4401,15 +4461,23 @@
       const sp = conf.stance_spec || {};
       if (!ov.total) { box.style.display = "none"; return; }
 
-      const sides = [
-        { k: "pro", pct: ov.pro_pct, label: sp.pro_label || "支持" },
-        { k: "mid", pct: ov.mid_pct, label: sp.mid_label || "中立" },
-        { k: "con", pct: ov.con_pct, label: sp.con_label || "反对" },
-      ].sort((a, b) => b.pct - a.pct);
-      const lead = `<span class="digest-kicker">速读</span>围绕「${esc(sp.target || "该问题")}」的 <b class="num">${ov.total}</b> 条回答中，`
-        + `<b class="c-${sides[0].k} num">${sides[0].pct}%</b> ${esc(sides[0].label)}，`
-        + `<b class="c-${sides[1].k} num">${sides[1].pct}%</b> ${esc(sides[1].label)}，`
-        + `<b class="c-${sides[2].k} num">${sides[2].pct}%</b> ${esc(sides[2].label)}。`;
+      const qMode = conf.question_mode || "debate";
+      const optList = conf.option_ranking || [];
+      let lead = "";
+      if (qMode === "recommend" && optList.length >= 3) {
+        const topHtml = optList.slice(0, 3).map(x => `<b class="c-pro">「${esc(x.option)}」</b><span class="num">(${x.count}人)</span>`).join("、");
+        lead = `<span class="digest-kicker">速读</span>围绕「${esc(sp.target || "该问题")}」的 <b class="num">${ov.total}</b> 条回答中，高频被提名的具体选项依次为 ${topHtml} 等 <b class="num">${optList.length}</b> 项。`;
+      } else {
+        const sides = [
+          { k: "pro", pct: ov.pro_pct, label: sp.pro_label || "支持" },
+          { k: "mid", pct: ov.mid_pct, label: sp.mid_label || "中立" },
+          { k: "con", pct: ov.con_pct, label: sp.con_label || "反对" },
+        ].sort((a, b) => b.pct - a.pct);
+        lead = `<span class="digest-kicker">速读</span>围绕「${esc(sp.target || "该问题")}」的 <b class="num">${ov.total}</b> 条回答中，`
+          + `<b class="c-${sides[0].k} num">${sides[0].pct}%</b> ${esc(sides[0].label)}，`
+          + `<b class="c-${sides[1].k} num">${sides[1].pct}%</b> ${esc(sides[1].label)}，`
+          + `<b class="c-${sides[2].k} num">${sides[2].pct}%</b> ${esc(sides[2].label)}。`;
+      }
 
       // 最大分歧：样本量 ≥3 的群体中，pro 占比最高 vs 最低
       const roles = (conf.by_role || []).filter(r => r.total >= 3 && r.label !== "身份不明");
@@ -4574,7 +4642,9 @@
       const vw = conf.vote_weighted || null;
       const qMode = conf.question_mode || "debate";
       const aspects = conf.aspect_spectrum || [];
-      const showAspects = (stageViewMode === "aspects" || (stageViewMode === "auto" && qMode === "open_explore")) && aspects.length >= 3;
+      const optRank = conf.option_ranking || [];
+      const showRecommend = (stageViewMode === "recommend" || (stageViewMode === "auto" && qMode === "recommend")) && optRank.length >= 3;
+      const showAspects = !showRecommend && (stageViewMode === "aspects" || (stageViewMode === "auto" && qMode === "open_explore")) && aspects.length >= 3;
       const useWeighted = Boolean(vw && spectrumMode === "weighted");
       const ov = useWeighted ? vw : conf.overall;
       const sp = conf.stance_spec || {
@@ -4589,7 +4659,56 @@
 
       const aspectColors = ["#0066ff", "#6366f1", "#10b981", "#f59e0b", "#f43f5e"];
 
-      if (showAspects) {
+      if (showRecommend) {
+        const rowsHtml = optRank.map((o, i) => {
+          const isAct = activeAspectFilter === o.option;
+          return `
+            <button type="button" class="opt-rank-item ${isAct ? 'active' : ''}" data-aspect="${esc(o.option)}">
+              <div class="opt-rank-top">
+                <span class="opt-rank-left">
+                  <span class="opt-rank-num num ${i === 0 ? 'top1' : ''}">0${i + 1}</span>
+                  <span class="opt-rank-name">${esc(o.option)}</span>
+                </span>
+                <span class="opt-rank-stat num">${o.count} 人提及 · ${o.share_pct}%</span>
+              </div>
+              <div class="opt-rank-bar-bg"><div class="opt-rank-bar-fill" style="width:${Math.max(8, o.bar_pct)}%;"></div></div>
+              ${o.sample_claim ? `<div class="opt-rank-quote">${esc(o.sample_claim)}</div>` : ""}
+            </button>`;
+        }).join("");
+
+        document.getElementById("overallBarWrap").innerHTML = `
+          <div class="target-anchor-bar">
+            <div class="target-anchor-pill">
+              <span class="target-tag">热门选项提名榜</span>
+              <span>围绕「<strong>${esc(sp.target)}</strong>」提炼出高频被推荐的 ${optRank.length} 个具体选项</span>
+            </div>
+            <div class="vote-mode-wrap">
+              <div class="micro-seg" role="tablist" aria-label="主视图切换">
+                <button type="button" class="micro-seg-btn active" data-stageview="recommend">选项排行</button>
+                <button type="button" class="micro-seg-btn" data-stageview="stance">倾向分布</button>
+              </div>
+            </div>
+          </div>
+          <div class="opt-rank-list">${rowsHtml}</div>`;
+
+        document.getElementById("overallBarWrap").querySelectorAll("[data-stageview]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            stageViewMode = btn.getAttribute("data-stageview");
+            renderConfrontation(conf);
+          });
+        });
+        document.getElementById("overallBarWrap").querySelectorAll("[data-aspect]").forEach(el => {
+          el.addEventListener("click", () => {
+            const asp = el.getAttribute("data-aspect") || "";
+            activeAspectFilter = activeAspectFilter === asp ? "" : asp;
+            document.getElementById("queryInput").value = activeAspectFilter;
+            analyze();
+            if (activeAspectFilter) {
+              document.getElementById("cardsWrap").scrollIntoView({ behavior: "smooth", block: "nearest" });
+            }
+          });
+        });
+      } else if (showAspects) {
         const segHtml = aspects.map((a, i) => {
           const c = aspectColors[i % aspectColors.length];
           return `<div class="aspect-seg" data-aspect="${esc(a.aspect)}" style="width:${Math.max(4, a.share_pct)}%;background:${c};" title="${esc(a.aspect)} · ${a.share_pct}% (${a.count} 次提及)"></div>`;
@@ -4657,19 +4776,24 @@
         }).join("");
 
         const unitStr = (n) => useWeighted ? `${Number(n || 0).toLocaleString()} 赞` : `${n} 条`;
-        const stageSwitchPill = aspects.length >= 3
+        const stageSwitchPill = (qMode === "recommend" && optRank.length >= 3)
           ? `<div class="micro-seg" role="tablist" aria-label="主视图切换">
-               <button type="button" class="micro-seg-btn" data-stageview="aspects">核心流派</button>
+               <button type="button" class="micro-seg-btn" data-stageview="recommend">选项排行</button>
                <button type="button" class="micro-seg-btn active" data-stageview="stance">倾向分布</button>
              </div>`
-          : "";
+          : (aspects.length >= 3
+            ? `<div class="micro-seg" role="tablist" aria-label="主视图切换">
+                 <button type="button" class="micro-seg-btn" data-stageview="aspects">核心流派</button>
+                 <button type="button" class="micro-seg-btn active" data-stageview="stance">倾向分布</button>
+               </div>`
+            : "");
         const rightAnchorHtml = vw
           ? `
             <div class="vote-mode-wrap">
-              ${vw.bias_desc ? `<button type="button" class="bias-alert-pill ${vw.significant ? '' : 'calm'}" id="btnBiasToggle" title="点击切换高赞加权口径与全量发声口径对照">${esc(vw.bias_desc)}</button>` : ""}
+              ${vw.bias_desc ? `<button type="button" class="bias-alert-pill ${vw.significant ? '' : 'calm'}" id="btnBiasToggle" title="点击切换高赞视角与全量视角对照">${esc(vw.bias_desc)}</button>` : ""}
               <div class="micro-seg" role="tablist" aria-label="口径切换">
-                <button type="button" class="micro-seg-btn ${!useWeighted ? 'active' : ''}" data-spmode="all">全量发声</button>
-                <button type="button" class="micro-seg-btn ${useWeighted ? 'active' : ''}" data-spmode="weighted">高赞加权</button>
+                <button type="button" class="micro-seg-btn ${!useWeighted ? 'active' : ''}" data-spmode="all">全量视角</button>
+                <button type="button" class="micro-seg-btn ${useWeighted ? 'active' : ''}" data-spmode="weighted">高赞视角</button>
               </div>
               ${stageSwitchPill}
             </div>`
