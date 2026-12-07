@@ -1306,8 +1306,8 @@ def analyze_data(
     _opt_noise_axes = {"高频人群特征", "人群特征", "情绪倾向", "信息密度", "回答长度", "参与角色", "立场"}
     opt_sids: dict[str, set[str]] = defaultdict(set)
     opt_quote: dict[str, str] = {}
-    for r in stats_rows:
-        sid = str(r.get("sample_id") or "")
+    for r_idx, r in enumerate(stats_rows):
+        sid = str(r.get("sample_id") or r.get("id") or r_idx)
         ap = r["tags"].get("author_profile") or {}
         ca = r["tags"].get("content_analysis") or {}
         summary_txt = (ca.get("one_line_summary") or "").strip()
